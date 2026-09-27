@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, gte, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { drizzle } from "drizzle-orm/mysql2";
+import { createBoundedDatabasePool } from "./_core/databasePool";
 import {
   CheckIn,
   DailyPlan,
@@ -95,12 +96,15 @@ import {
   WrenLetter,
 } from "../drizzle/schema";
 
-let _db: ReturnType<typeof drizzle> | null = null;
+// Query helpers intentionally do not expose a driver client. This leaves the
+// connection implementation swappable without widening the rest of the data layer.
+type ApplicationDatabase = Omit<ReturnType<typeof drizzle>, "$client">;
+let _db: ApplicationDatabase | null = null;
 
 export async function getDb() {
   if (!_db && process.env.DATABASE_URL) {
     try {
-      _db = drizzle(process.env.DATABASE_URL);
+      _db = drizzle({ client: createBoundedDatabasePool(process.env.DATABASE_URL) });
     } catch (error) {
       console.warn("[Database] Failed to connect:", error);
       _db = null;

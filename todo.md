@@ -2626,3 +2626,9 @@
 - [x] Confirm bounded Focus query paths and supporting composite index migration remain applied; preserve explicit regression coverage.
 - [ ] Confirm the managed host’s selected idle/autoscale mode from owner-visible hosting controls. Public documentation confirms that Autoscale modes can spin down, but the active-project metadata available to the builder does not expose the selected mode.
 - [ ] Run an authenticated staging load test after a separately provisioned staging target is available; no safe staging-host control is exposed in this workspace.
+
+## Isolated Staging Deployment (Sep 27)
+- [x] Create an independent Continuary staging project from checkpoint `d2a4bf9c` with schema-only, empty data—no production member data or production domain.
+- [x] Restrict staging visibility to invited people; the owner is the sole invited member.
+- [x] Start managed publication under Autoscale hosting. The platform is still finalizing the deployment at the time of this tracker update; production `app.continuary.app` is untouched.
+- [ ] Record the staging URL and run the authenticated no-live-payment load suite after the platform reports publication complete.
