@@ -53,7 +53,7 @@ describe("timezone capture and 429 recovery", () => {
     const server = read("server/_core/index.ts");
     expect(settings).toContain("if (existing?.timezone === input.timezone) return { timezone: existing.timezone, captured: false };");
     expect(settings).toContain("const data = { timezone: input.timezone, timezoneDetectedAt: new Date() };");
-    expect(server).toContain('req.path === "/version" || req.path === "/settings.captureTimezone"');
+    expect(server).toContain("isTimezoneCaptureRequest(req)");
   });
 
   it("applies bounded retry policy globally to both tRPC queries and mutations", () => {

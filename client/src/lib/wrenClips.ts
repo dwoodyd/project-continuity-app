@@ -11,9 +11,13 @@
  * signed redirect that iOS Safari does not reliably resume for media ranges.
  */
 const BASE = "/api/media";
+
+/** Optimized H.264/yuv420p Wren paths: 640px, silent, fast-start mobile outputs. */
+const optimizedWrenVideo = (sourceKey: string) =>
+  `${BASE}/continuary-wren-mobile-${sourceKey.replace(/\.mp4$/i, "")}.mp4`;
 /** Verified Aug 30: supplied Wren Letter clip contains no platform watermark. */
-/** Verified Wren Letter source re-encoded as H.264/AAC MP4 with fast start for iOS Safari. */
-const MANAGED_WREN_VIDEO = `${BASE}/continuary-wren-letter-h264_2b65a882.mp4`;
+/** Verified Wren Letter source re-encoded as silent H.264/yuv420p MP4 with fast start for iOS Safari. */
+const MANAGED_WREN_VIDEO = optimizedWrenVideo("continuary-wren-letter-h264_2b65a882.mp4");
 const MANAGED_WREN_POSTER = `${BASE}/continuary-evidence-wren-poster_8ac53e1b.jpg`;
 
 /**
@@ -21,11 +25,11 @@ const MANAGED_WREN_POSTER = `${BASE}/continuary-evidence-wren-poster_8ac53e1b.jp
  * are deliberately kept below 500KB each to avoid blocking the product shell.
  */
 export const WREN_LIGHTWEIGHT_MEDIA = {
-  returnPortrait: { bytes: 1900297, width: 480, height: 270, posterBytes: 439319 },
-  greetingMorning: { bytes: 1900297, width: 480, height: 270 },
-  greetingAfternoon: { bytes: 1900297, width: 480, height: 270 },
-  greetingEvening: { bytes: 1900297, width: 480, height: 270 },
-  evidenceClean: { bytes: 1900297, width: 480, height: 270, posterBytes: 439319 },
+  returnPortrait: { bytes: 406797, width: 640, height: 360, posterBytes: 439319 },
+  greetingMorning: { bytes: 425671, width: 640, height: 360 },
+  greetingAfternoon: { bytes: 429007, width: 640, height: 360 },
+  greetingEvening: { bytes: 440392, width: 640, height: 360 },
+  evidenceClean: { bytes: 410507, width: 640, height: 360, posterBytes: 439319 },
 } as const;
 
 // ─── Video clips ─────────────────────────────────────────────────────────────
@@ -48,47 +52,47 @@ export const WREN_CLIPS = {
 
   // ── Onboarding ──────────────────────────────────────────────────────────────
   /** Wren glowing and floating — cinematic splash / intro */
-  luminousFloats:     `${BASE}/wren_luminous_floats_fdfcf0c1.mp4`,
+  luminousFloats:     optimizedWrenVideo("wren_luminous_floats_fdfcf0c1.mp4"),
   /** Wren drops from above and hovers — alternate intro (permanent static asset) */
-  dropsAndHovers:     `${BASE}/wren_drops_and_hovers_fe4c3cf4_f586589a.mp4`,
+  dropsAndHovers:     optimizedWrenVideo("wren_drops_and_hovers_fe4c3cf4_f586589a.mp4"),
   /** Legacy peeking key mapped to the reviewed winking-ripple scene. */
-  peeking:            `${BASE}/wren_winks_ripple_44f66820_e99c470c.mp4`,
+  peeking:            optimizedWrenVideo("wren_winks_ripple_44f66820_e99c470c.mp4"),
   /** Wren winks with a jiggly ripple — tone interstitial reaction (permanent static asset) */
-  winksRipple:        `${BASE}/wren_winks_ripple_44f66820_e99c470c.mp4`,
+  winksRipple:        optimizedWrenVideo("wren_winks_ripple_44f66820_e99c470c.mp4"),
   /** Wren closes eyes in concentration — tone selection / thoughtful (permanent static asset) */
-  closesEyes:         `${BASE}/wren_closes_eyes_ce01aa87_b860edba.mp4`,
+  closesEyes:         optimizedWrenVideo("wren_closes_eyes_ce01aa87_b860edba.mp4"),
   /** Wren hovers with energy thread — focus hours step */
-  hoversThread:       `${BASE}/wren_hovers_thread_29c4964a.mp4`,
+  hoversThread:       optimizedWrenVideo("wren_hovers_thread_29c4964a.mp4"),
   /** Wren perched on a digital document — project setup step (permanent static asset) */
-  perchedDoc:         `${BASE}/wren_perched_doc_463f72f2_f5b7f8af.mp4`,
+  perchedDoc:         optimizedWrenVideo("wren_perched_doc_463f72f2_f5b7f8af.mp4"),
   /** Wren flies at camera for a hug — done/celebration screen (permanent static asset) */
-  fliesHug:           `${BASE}/wren_flies_hug_af727f9c_5f7efdf8.mp4`,
+  fliesHug:           optimizedWrenVideo("wren_flies_hug_af727f9c_5f7efdf8.mp4"),
 
   // ── Home & Dashboard ────────────────────────────────────────────────────────
   /** Legacy home-video key mapped to the reviewed archway scene. */
-  mainCornerWave:     `${BASE}/wren_hovering_archway_b1c86b40.mp4`,
+  mainCornerWave:     optimizedWrenVideo("wren_hovering_archway_b1c86b40.mp4"),
   /** Wren corner wave (alternate) */
   cornerWave:         `${BASE}/wren_corner_wave_0d698f99.mp4`,
   /** Wren taps screen and points down — CTA/prompt widget */
   tapsPointsDown:     `${BASE}/wren_taps_points_down_0d15f96f.mp4`,
   /** Wren taps the glass — gentle nudge / reminder */
-  tapsGlass:          `${BASE}/wren_taps_glass_69da4407.mp4`,
+  tapsGlass:          optimizedWrenVideo("wren_taps_glass_69da4407.mp4"),
   /** Wren hits the screen — attention-grabbing nudge */
   hitsScreen:         `${BASE}/wren_hits_screen_bbeaab44.mp4`,
   /** Wren wipes screen, points, and dances — feature tour / onboarding complete */
   wipesDances:        `${BASE}/wren_wipes_dances_3c262da6.mp4`,
   /** Legacy holding-orb key mapped to the reviewed luminous-floats scene. */
-  holdingOrb:         `${BASE}/wren_luminous_floats_fdfcf0c1.mp4`,
+  holdingOrb:         optimizedWrenVideo("wren_luminous_floats_fdfcf0c1.mp4"),
   /** Wren hovering under an archway — welcome / portal moment */
-  hoveringArchway:    `${BASE}/wren_hovering_archway_b1c86b40.mp4`,
+  hoveringArchway:    optimizedWrenVideo("wren_hovering_archway_b1c86b40.mp4"),
   /** Wren glowing and hovering — ambient background */
-  glowingHovers:      `${BASE}/wren_glowing_hovers_6ea04f47.mp4`,
+  glowingHovers:      optimizedWrenVideo("wren_glowing_hovers_6ea04f47.mp4"),
   /** Wren blob flying fun — playful ambient */
   blobFlyingFun:      `${BASE}/wren_blob_flying_fun_2d23867d.mp4`,
 
   // ── Check-ins ───────────────────────────────────────────────────────────────
   /** Wren pops head and wings — morning check-in greeting */
-  popsHead:           `${BASE}/wren_pops_head_1568d1e1.mp4`,
+  popsHead:           optimizedWrenVideo("wren_pops_head_1568d1e1.mp4"),
   /** Wren winking — playful acknowledgment */
   winking:            `${BASE}/wren_winking_9eafd128.mp4`,
   /** Wren winking (alternate take) */
@@ -96,19 +100,19 @@ export const WREN_CLIPS = {
   /** Wren kissing screen — affectionate farewell / evening check-in done */
   kissingScreen:      `${BASE}/wren_kissing_screen_500d4812.mp4`,
   /** Wren hovering over a journal — evidence log / reflection */
-  hoversJournal:      `${BASE}/wren_hovers_journal_ef4ca92d.mp4`,
+  hoversJournal:      optimizedWrenVideo("wren_hovers_journal_ef4ca92d.mp4"),
   /** Wren blob journal — journaling / writing mode */
   blobJournal:        `${BASE}/wren_blob_journal_952097cf.mp4`,
 
   // ── Celebrations & Milestones ───────────────────────────────────────────────
   /** Wren does bouncy cartwheels — streak milestone */
-  cartwheels:         `${BASE}/wren_cartwheels_feefa3ef.mp4`,
+  cartwheels:         optimizedWrenVideo("wren_cartwheels_feefa3ef.mp4"),
   /** Wren happy split in two — big milestone / level up */
   happySplit:         `${BASE}/wren_happy_split_65367046.mp4`,
   /** Wren bouncing having fun — emotional cycle high period (permanent static asset) */
   bouncingFun:        `${BASE}/wren_bouncing_fun_52e9a11d_9106eeb8.mp4`,
   /** Wren morphs into golden heart — love/appreciation moment */
-  morphsHeart:        `${BASE}/wren_morphs_heart_9c861404.mp4`,
+  morphsHeart:        optimizedWrenVideo("wren_morphs_heart_9c861404.mp4"),
   /** Wren turns into heart (alternate) */
   turnsHeart:         `${BASE}/wren_turns_heart_a0b21e56.mp4`,
   /** Wren checkmark — task/goal completed */
@@ -116,23 +120,23 @@ export const WREN_CLIPS = {
   /** Wren checkmark legacy (original mp4) */
   checkmarkLegacy:    `${BASE}/wren_checkmark_37ecf545.mp4`,
   /** Wren barrel roll — energetic celebration */
-  barrelRoll:         `${BASE}/wren_barrel_roll_d4e1a2ad.mp4`,
+  barrelRoll:         optimizedWrenVideo("wren_barrel_roll_d4e1a2ad.mp4"),
   /** Wren rockets upward — breakthrough / launch moment */
-  rockets:            `${BASE}/wren_rockets_bf178e85.mp4`,
+  rockets:            optimizedWrenVideo("wren_rockets_bf178e85.mp4"),
   /** Wren flying fast — speed / momentum */
   flyingFast:         `${BASE}/wren_flying_fast_e3412629.mp4`,
   /** Wren turning flips — playful energy */
   turningFlips:       `${BASE}/wren_turning_flips_f704f75e.mp4`,
   /** Wren swoops with a trail — smooth transition / flow state */
-  swoopsTrail:        `${BASE}/wren_swoops_trail_20cb647c.mp4`,
+  swoopsTrail:        optimizedWrenVideo("wren_swoops_trail_20cb647c.mp4"),
   /** Wren riding a wave — going with the flow */
   ridingWave:         `${BASE}/wren_riding_wave_a000ee50.mp4`,
 
   // ── Emotional / Empathy ─────────────────────────────────────────────────────
   /** Wren inflates gently — emotional cycle low / empathy */
-  inflates:           `${BASE}/wren_inflates_37c3a62a.mp4`,
+  inflates:           optimizedWrenVideo("wren_inflates_37c3a62a.mp4"),
   /** Legacy memory-orb key mapped directly to a reviewed non-watermarked scene. */
-  memoryOrb:          `${BASE}/wren_luminous_floats_fdfcf0c1.mp4`,
+  memoryOrb:          optimizedWrenVideo("wren_luminous_floats_fdfcf0c1.mp4"),
   /** Wren carrying a thread — continuity / connection */
   carryingThread:     `${BASE}/wren_carrying_thread_4789c9c5.mp4`,
   /** Wren tugging a thread — pulling things together */
@@ -140,7 +144,7 @@ export const WREN_CLIPS = {
   /** Wren pulling a thread — persistence */
   pullingThread:      `${BASE}/wren_pulling_thread_1e9367f3.mp4`,
   /** Wren stretches wing — reaching out */
-  stretchesWing:      `${BASE}/wren_stretches_wing_ab0268ad.mp4`,
+  stretchesWing:      optimizedWrenVideo("wren_stretches_wing_ab0268ad.mp4"),
   /** Wren extends wing — welcoming gesture */
   extendedWing:       `${BASE}/wren_extended_wing_c05c2f67.mp4`,
   /** Wren sticky flying — persistent effort */
@@ -162,26 +166,26 @@ export const WREN_CLIPS = {
 
   // ── Focus session activity clips (used by FocusSessionsPage / WrenPopout / FocusCompanionPage)
   /** Wren weaving — body-doubling focus activity */
-  weaving:            `${BASE}/wren-weaving_b532984b.mp4`,
+  weaving:            optimizedWrenVideo("wren-weaving_b532984b.mp4"),
   /** Wren reading — calm focus activity */
-  reading:            `${BASE}/wren-reading_bd6af9a6.mp4`,
+  reading:            optimizedWrenVideo("wren-reading_bd6af9a6.mp4"),
   /** Wren looking up — mid-session check-in */
-  lookingup:          `${BASE}/wren-lookingup_f1735040.mp4`,
+  lookingup:          optimizedWrenVideo("wren-lookingup_f1735040.mp4"),
 
   // ── Legacy aliases (backward compat — map to best new equivalent) ──────────
-  floatingMemories:   `${BASE}/wren_glowing_hovers_6ea04f47.mp4`,
-  floatingMemories2:  `${BASE}/wren_glowing_hovers_6ea04f47.mp4`,
-  pathOfProgress:     `${BASE}/wren_hovers_thread_29c4964a.mp4`,
+  floatingMemories:   optimizedWrenVideo("wren_glowing_hovers_6ea04f47.mp4"),
+  floatingMemories2:  optimizedWrenVideo("wren_glowing_hovers_6ea04f47.mp4"),
+  pathOfProgress:     optimizedWrenVideo("wren_hovers_thread_29c4964a.mp4"),
   celebrationFlying:  `${BASE}/wren_flies_hug_af727f9c.mp4`,
-  withLetters:        `${BASE}/wren_luminous_floats_fdfcf0c1.mp4`,
-  greeting:           `${BASE}/wren_pops_head_1568d1e1.mp4`,
+  withLetters:        optimizedWrenVideo("wren_luminous_floats_fdfcf0c1.mp4"),
+  greeting:           optimizedWrenVideo("wren_pops_head_1568d1e1.mp4"),
   welcome:            `${BASE}/wren_drops_and_hovers_fe4c3cf4.mp4`,
   workspace:          `${BASE}/wren_perched_doc_463f72f2.mp4`,
-  focus:              `${BASE}/wren_hovers_thread_29c4964a.mp4`,
+  focus:              optimizedWrenVideo("wren_hovers_thread_29c4964a.mp4"),
   celebration:        `${BASE}/wren_flies_hug_af727f9c.mp4`,
-  celebration2:       `${BASE}/wren_cartwheels_feefa3ef.mp4`,
-  reflection:         `${BASE}/wren_hovers_journal_ef4ca92d.mp4`,
-  idle:               `${BASE}/wren_hovering_archway_b1c86b40.mp4`,
+  celebration2:       optimizedWrenVideo("wren_cartwheels_feefa3ef.mp4"),
+  reflection:         optimizedWrenVideo("wren_hovers_journal_ef4ca92d.mp4"),
+  idle:               optimizedWrenVideo("wren_hovering_archway_b1c86b40.mp4"),
 } as const;
 
 export type WrenClipKey = keyof typeof WREN_CLIPS;

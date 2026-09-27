@@ -178,7 +178,7 @@ export function WrenIntroMoment({ onDone }: WrenIntroMomentProps) {
             autoPlay
             muted
             playsInline
-            preload="metadata"
+            preload="auto"
             onEnded={handleDone}
             onError={() => setVideoFailed(true)}
             style={{

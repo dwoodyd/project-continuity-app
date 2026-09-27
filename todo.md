@@ -2616,3 +2616,13 @@
 - [x] Verify live `EXPLAIN` selects both Focus composite indexes and run the full suite: 57 files / 575 tests.
 - [ ] Run authenticated dashboard, check-in read-back, and AI-path load test only after a separate staging database and staging application environment are provisioned. Current project credentials cannot create a staging schema; production was deliberately not used as a substitute.
 - [ ] Confirm managed hosting instance/autoscaling plan and exact TiDB Cloud spending limit through the respective account consoles; these controls are not exposed through this project runtime or database connection.
+
+## Reliability Audit Follow-through (Sep 26)
+- [x] Separate tRPC read and write quotas; routine signed-in reads now have a higher limit and the verified owner bypasses those limits for demos.
+- [x] Preserve the tighter write quota and keep background timezone capture isolated, authenticated, session-guarded, and exempt from consuming user-write capacity.
+- [x] Optimize the complete active Wren set (23 clip sources) from 108.9 MB to 9.56 MB total, use H.264/yuv420p fast-start MP4, and verify all 23 same-origin proxy paths return 200, video/mp4, Accept-Ranges and a valid 206 Content-Range.
+- [x] Warm only the next onboarding scene and prioritize current/post-onboarding playback, retaining no-video pre-stage behavior for Focus landing and its active companion/PiP contract.
+- [x] Keep capture audio behind member-owned private storage checks; no permissive media CORS response is added.
+- [x] Confirm bounded Focus query paths and supporting composite index migration remain applied; preserve explicit regression coverage.
+- [ ] Confirm the managed host’s selected idle/autoscale mode from owner-visible hosting controls. Public documentation confirms that Autoscale modes can spin down, but the active-project metadata available to the builder does not expose the selected mode.
+- [ ] Run an authenticated staging load test after a separately provisioned staging target is available; no safe staging-host control is exposed in this workspace.

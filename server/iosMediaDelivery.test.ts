@@ -37,6 +37,13 @@ describe("iOS Wren media delivery", () => {
       if (relativePath.endsWith("WrenPlayer.tsx")) {
         expect(source).toContain('preload = "metadata"');
         expect(source).toContain("preload={preload}");
+      } else if (
+        relativePath.endsWith("OnboardingPage.tsx") ||
+        relativePath.endsWith("WrenIntroMoment.tsx")
+      ) {
+        // Short onboarding scenes are intentionally warmed so cellular members
+        // see motion rather than a static first frame.
+        expect(source).toContain('preload="auto"');
       } else {
         expect(source).toContain('preload="metadata"');
       }

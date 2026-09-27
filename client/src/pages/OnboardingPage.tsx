@@ -69,6 +69,39 @@ const focusEndMap: Record<FocusHour, string> = {
   morning: "12:00", midday: "14:00", afternoon: "17:00", evening: "21:00", varies: "17:00",
 };
 
+// Onboarding advances in one known direction. Once its current short video is
+// playing, warm only the next scene—not the entire sequence—so a cellular
+// connection never has to compete with 5–8 full-screen clips at once.
+const NEXT_ONBOARDING_VIDEO: Record<number, string | undefined> = {
+  [-1]: WREN_CLIPS.dropsAndHovers,
+  0: WREN_CLIPS.peeking,
+  1: WREN_CLIPS.winksRipple,
+  2: WREN_CLIPS.closesEyes,
+  3: WREN_CLIPS.hoversThread,
+  4: WREN_CLIPS.perchedDoc,
+  5: WREN_CLIPS.dropsAndHovers,
+  6: WREN_CLIPS.fliesHug,
+};
+
+function useNextOnboardingVideoPreload(step: number) {
+  useEffect(() => {
+    const src = NEXT_ONBOARDING_VIDEO[step];
+    if (!src) return;
+
+    const video = document.createElement("video");
+    video.muted = true;
+    video.playsInline = true;
+    video.preload = "auto";
+    video.src = src;
+    video.load();
+
+    return () => {
+      video.removeAttribute("src");
+      video.load();
+    };
+  }, [step]);
+}
+
 // ─── Seamless native loop video ───────────────────────────────────────────────
 // Uses the browser's native loop attribute for instant, frame-perfect restart.
 // Copy animations are driven by independent state and never re-trigger on loop.
@@ -112,7 +145,7 @@ function SmoothLoopVideo({ src, style }: {
       loop
       muted
       playsInline
-      preload="metadata"
+      preload="auto"
       onError={() => setFailed(true)}
       style={{
         position: "absolute", inset: 0, width: "100%", height: "100%",
@@ -165,7 +198,7 @@ function OnceVideo({ src, style, onEnded }: {
       autoPlay
       muted
       playsInline
-      preload="metadata"
+      preload="auto"
       onEnded={onEnded}
       onError={() => setFailed(true)}
       style={{
@@ -1208,6 +1241,7 @@ function OnboardingPageInner({ onDone }: { onDone?: () => void } = {}) {
   // Ambient audio: play on cinematic screens (0, 2, 6)
   const isCinematic = step === 0 || step === 2 || step === 6 || step === 7;
   useAmbientAudio(isCinematic);
+  useNextOnboardingVideoPreload(step);
 
   // Progress
   const progressMap: Record<number, number> = { [-1]: 0, 0: 8, 1: 22, 2: 36, 3: 50, 4: 64, 5: 78, 6: 90, 7: 100 };

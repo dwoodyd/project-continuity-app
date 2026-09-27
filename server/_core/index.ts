@@ -23,6 +23,13 @@ import { ENV } from "./env";
 import { registerCalendarRoutes } from "../calendarRoutes";
 import { notifyOwner } from "./notification";
 import { sdk } from "./sdk";
+import {
+  isReadOnlyTrpcRequest,
+  isSignedInOwnerRequest,
+  isTimezoneCaptureRequest,
+  TRPC_READ_REQUESTS_PER_MINUTE,
+  TRPC_WRITE_REQUESTS_PER_MINUTE,
+} from "./trpcRateLimits";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -276,24 +283,38 @@ async function startServer() {
     message: { error: "Too many login attempts. Please wait 15 minutes and try again." },
     store: makeUpstashStore("rl:oauth:", oauthWindowMs),
   });
-  // tRPC API: 60 requests per minute per IP.
-  // This is generous for normal interactive use (a page load triggers ~5-10 queries)
-  // but blocks scrapers, credential stuffing, and runaway clients.
-  // The per-user LLM rate limiter (checkLLMRateLimit) provides a tighter second layer
-  // specifically on AI-backed endpoints (10 LLM calls/60s per authenticated user).
+  // tRPC API reads need room for an interactive dashboard with several component
+  // queries, while writes remain tight to contain abuse and accidental repeats.
+  // Owner demos are verified by their signed OpenID, never a client-supplied flag.
+  // The per-user LLM limiter still provides a tighter second layer on AI work.
   const apiWindowMs = 60 * 1000;
-  const apiLimiter = rateLimit({
+  const apiWriteLimiter = rateLimit({
     windowMs: apiWindowMs,
-    max: 60,
+    max: TRPC_WRITE_REQUESTS_PER_MINUTE,
     standardHeaders: true,
     legacyHeaders: false,
     message: { error: "Too many requests. Please slow down." },
-    store: makeUpstashStore("rl:api:", apiWindowMs),
+    store: makeUpstashStore("rl:api:write:", apiWindowMs),
     // Skip low-cost maintenance calls that must never consume the shared API quota
     // and starve a member-owned write such as a check-in. The timezone endpoint is
     // authenticated, validates a short IANA name, and the client sends it at most
     // once per member/browser session.
-    skip: (req) => req.path === "/version" || req.path === "/settings.captureTimezone",
+    skip: async (req) =>
+      req.path === "/version" ||
+      isReadOnlyTrpcRequest(req) ||
+      isTimezoneCaptureRequest(req) ||
+      await isSignedInOwnerRequest(req, ENV.ownerOpenId, sdk.authenticateRequest),
+  });
+  const apiReadLimiter = rateLimit({
+    windowMs: apiWindowMs,
+    max: TRPC_READ_REQUESTS_PER_MINUTE,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: "Too many read requests. Please wait a moment and try again." },
+    store: makeUpstashStore("rl:api:read:", apiWindowMs),
+    skip: async (req) =>
+      !isReadOnlyTrpcRequest(req) ||
+      await isSignedInOwnerRequest(req, ENV.ownerOpenId, sdk.authenticateRequest),
   });
 
   // Build version endpoint — lets clients detect new deploys proactively.
@@ -420,7 +441,8 @@ async function startServer() {
   // tRPC API
   app.use(
     "/api/trpc",
-    apiLimiter,
+    apiReadLimiter,
+    apiWriteLimiter,
     createExpressMiddleware({
       router: appRouter,
       createContext,

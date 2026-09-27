@@ -7,6 +7,14 @@ const GENERIC_CONTENT_TYPES = new Set([
   "binary/octet-stream",
 ]);
 
+// `storagePut` returns public immutable project assets from this managed CDN.
+// Continue to proxy them through the app domain so iOS receives same-origin MIME
+// and byte-range headers, while avoiding Forge's signed-object path (which is
+// intentionally private and returns 403 for this public upload namespace).
+const PUBLIC_PROJECT_MEDIA_ORIGIN =
+  "https://d2xsxph8kpxj0f.cloudfront.net/310519663270045694/VnvNaoJZPVnHWmB8F3cwwo/";
+const PUBLIC_OPTIMIZED_WREN_KEY = /^continuary-wren-mobile-[A-Za-z0-9_-]+\.mp4$/;
+
 /**
  * The private storage origin historically reports several public Wren files as
  * generic binary data. Chromium sniffs those files, while iOS Safari honors
@@ -92,25 +100,32 @@ export function registerStorageProxy(app: Express) {
       return;
     }
     try {
-      // Step 1: get the signed URL from Forge
-      const forgeUrl = new URL(
-        "v1/storage/presign/get",
-        ENV.forgeApiUrl.replace(/\/+$/, "") + "/",
-      );
-      forgeUrl.searchParams.set("path", key);
-      const forgeResp = await fetch(forgeUrl, {
-        headers: { Authorization: `Bearer ${ENV.forgeApiKey}` },
-      });
-      if (!forgeResp.ok) {
-        const body = await forgeResp.text().catch(() => "");
-        console.error(`[StorageProxy] forge error: ${forgeResp.status} ${body}`);
-        res.status(502).send("Storage backend error");
-        return;
-      }
-      const { url } = (await forgeResp.json()) as { url: string };
-      if (!url) {
-        res.status(502).send("Empty signed URL from backend");
-        return;
+      // Step 1: get a media source URL. Optimized Wren files are public managed
+      // app assets; all other files retain the authenticated Forge presign flow.
+      let url: string;
+      if (PUBLIC_OPTIMIZED_WREN_KEY.test(key)) {
+        url = new URL(key, PUBLIC_PROJECT_MEDIA_ORIGIN).toString();
+      } else {
+        const forgeUrl = new URL(
+          "v1/storage/presign/get",
+          ENV.forgeApiUrl.replace(/\/+$/, "") + "/",
+        );
+        forgeUrl.searchParams.set("path", key);
+        const forgeResp = await fetch(forgeUrl, {
+          headers: { Authorization: `Bearer ${ENV.forgeApiKey}` },
+        });
+        if (!forgeResp.ok) {
+          const body = await forgeResp.text().catch(() => "");
+          console.error(`[StorageProxy] forge error: ${forgeResp.status} ${body}`);
+          res.status(502).send("Storage backend error");
+          return;
+        }
+        const result = (await forgeResp.json()) as { url?: string };
+        if (!result.url) {
+          res.status(502).send("Empty signed URL from backend");
+          return;
+        }
+        url = result.url;
       }
 
       // Step 2: fetch the actual file from CloudFront server-side,
