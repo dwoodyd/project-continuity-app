@@ -227,6 +227,17 @@ export function createBoundedDatabasePool(
 }
 
 export function isDatabasePoolOverloaded(error: unknown): error is DatabasePoolOverloadedError {
-  return error instanceof DatabasePoolOverloadedError
-    || (typeof error === "object" && error !== null && (error as { code?: unknown }).code === "DATABASE_POOL_OVERLOADED");
+  let current: unknown = error;
+  const visited = new Set<unknown>();
+  while (current && typeof current === "object" && !visited.has(current)) {
+    visited.add(current);
+    if (
+      current instanceof DatabasePoolOverloadedError
+      || (current as { code?: unknown }).code === "DATABASE_POOL_OVERLOADED"
+    ) {
+      return true;
+    }
+    current = (current as { cause?: unknown }).cause;
+  }
+  return false;
 }

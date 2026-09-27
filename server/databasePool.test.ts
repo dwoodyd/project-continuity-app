@@ -9,6 +9,7 @@ import {
   getDatabasePoolPolicy,
   isDatabasePoolOverloaded,
 } from "./_core/databasePool";
+import { publicProcedure, router } from "./_core/trpc";
 
 const envKeys = [
   "DATABASE_POOL_CONNECTION_LIMIT",
@@ -60,6 +61,18 @@ describe("bounded database pool policy", () => {
     expect(isDatabasePoolOverloaded(error)).toBe(true);
     expect(isDatabasePoolOverloaded({ code: "DATABASE_POOL_OVERLOADED" })).toBe(true);
     expect(isDatabasePoolOverloaded(new Error("other"))).toBe(false);
+  });
+
+  it("translates pool overloads into the client's bounded retry channel", async () => {
+    const probeRouter = router({
+      read: publicProcedure.query(() => {
+        throw new DatabasePoolOverloadedError("queue full");
+      }),
+    });
+    await expect(probeRouter.createCaller({} as never).read()).rejects.toMatchObject({
+      code: "TOO_MANY_REQUESTS",
+      message: "The database is busy. Please retry shortly.",
+    });
   });
 
   it("replaces Drizzle's implicit URL pool with the bounded client", () => {
