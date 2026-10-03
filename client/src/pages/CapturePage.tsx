@@ -47,6 +47,25 @@ export default function CapturePage() {
   const transcribe = trpc.transcribe.transcribe.useMutation();
   const utils = trpc.useUtils();
 
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem("continuary-resume-capture");
+      if (!raw) return;
+      sessionStorage.removeItem("continuary-resume-capture");
+      const choices = JSON.parse(raw) as Array<{ title?: string; nextAction?: string }>;
+      const text = choices
+        .filter((choice) => choice.title && choice.nextAction)
+        .map((choice) => `${choice.title}: ${choice.nextAction}`)
+        .join("\n");
+      if (text) {
+        setMode("text");
+        setTextInput(text);
+      }
+    } catch {
+      // Storage is a convenience-only handoff; Capture remains usable without it.
+    }
+  }, []);
+
   const refreshQueuedCaptureCount = useCallback(async () => {
     try {
       const queue = await getOfflineCaptureQueue();

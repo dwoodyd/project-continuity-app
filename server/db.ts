@@ -94,6 +94,12 @@ import {
   InsertThreadLock,
   wrenLetters,
   WrenLetter,
+  threads,
+  Thread,
+  InsertThread,
+  assistantTokens,
+  AssistantToken,
+  InsertAssistantToken,
 } from "../drizzle/schema";
 
 // Query helpers intentionally do not expose a driver client. This leaves the
@@ -1077,6 +1083,8 @@ export async function deleteAllUserData(userId: number): Promise<void> {
   await db.delete(projectMemoryEvents).where(eq(projectMemoryEvents.userId, userId));
   await db.delete(focusSessions).where(eq(focusSessions.userId, userId));
   await db.delete(threadLocks).where(eq(threadLocks.userId, userId));
+  await db.delete(assistantTokens).where(eq(assistantTokens.userId, userId));
+  await db.delete(threads).where(eq(threads.userId, userId));
   await db.delete(wrenLetters).where(eq(wrenLetters.userId, userId));
   await db.delete(weeklyCompass).where(eq(weeklyCompass.userId, userId));
   await db.delete(reEntryCards).where(eq(reEntryCards.userId, userId));
@@ -1952,6 +1960,179 @@ export async function deleteThreadLock(id: number, userId: number): Promise<void
   const db = await getDb();
   if (!db) return;
   await db.delete(threadLocks).where(and(eq(threadLocks.id, id), eq(threadLocks.userId, userId)));
+}
+
+// ─── Resume Point ────────────────────────────────────────────────────────────
+
+export type ThreadUpdateOutcome =
+  | { kind: "updated"; thread: Thread }
+  | { kind: "conflict"; current: Thread }
+  | { kind: "not_found" };
+
+export async function listThreads(userId: number): Promise<Thread[]> {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(threads)
+    .where(eq(threads.userId, userId))
+    .orderBy(asc(threads.parked), asc(threads.order), asc(threads.title));
+}
+
+export async function getThreadBySlug(userId: number, slug: string): Promise<Thread | null> {
+  const db = await getDb();
+  if (!db) return null;
+  const [thread] = await db.select().from(threads)
+    .where(and(eq(threads.userId, userId), eq(threads.slug, slug)))
+    .limit(1);
+  return thread ?? null;
+}
+
+export async function createThread(data: InsertThread): Promise<Thread> {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  await db.insert(threads).values(data);
+  const created = await getThreadBySlug(data.userId, data.slug);
+  if (!created) throw new Error("Resume Point was not available after creation");
+  return created;
+}
+
+function affectedRows(result: unknown): number {
+  const packet = Array.isArray(result) ? result[0] as { affectedRows?: number } : result as { affectedRows?: number };
+  return packet?.affectedRows ?? 0;
+}
+
+export async function updateThreadBySlug(
+  userId: number,
+  slug: string,
+  changes: Partial<Pick<Thread, "title" | "state" | "nextAction" | "hardDate" | "hardDateLabel" | "category" | "parked" | "order">>,
+  options: { expectedVersion?: number; source: string },
+): Promise<ThreadUpdateOutcome> {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const existing = await getThreadBySlug(userId, slug);
+  if (!existing) return { kind: "not_found" };
+  if (options.expectedVersion !== undefined && existing.version !== options.expectedVersion) {
+    return { kind: "conflict", current: existing };
+  }
+
+  const where = options.expectedVersion === undefined
+    ? and(eq(threads.userId, userId), eq(threads.slug, slug))
+    : and(eq(threads.userId, userId), eq(threads.slug, slug), eq(threads.version, options.expectedVersion));
+  const result = await db.update(threads).set({
+    ...changes,
+    touchedAt: new Date(),
+    source: options.source,
+    version: existing.version + 1,
+  }).where(where);
+
+  if (affectedRows(result) !== 1) {
+    const current = await getThreadBySlug(userId, slug);
+    return current ? { kind: "conflict", current } : { kind: "not_found" };
+  }
+  const updated = await getThreadBySlug(userId, slug);
+  if (!updated) throw new Error("Resume Point was not available after update");
+  return { kind: "updated", thread: updated };
+}
+
+export async function completeThread(userId: number, slug: string, nextAction: string, source: string): Promise<Thread | null> {
+  const existing = await getThreadBySlug(userId, slug);
+  if (!existing) return null;
+  const { threadDoneState } = await import("./threads");
+  const outcome = await updateThreadBySlug(userId, slug, {
+    state: threadDoneState(existing.nextAction, existing.state),
+    nextAction: nextAction.trim(),
+  }, { expectedVersion: existing.version, source });
+  if (outcome.kind === "updated") return outcome.thread;
+  if (outcome.kind === "conflict") return completeThread(userId, slug, nextAction, source);
+  return null;
+}
+
+export async function deleteThreadBySlug(userId: number, slug: string): Promise<boolean> {
+  const db = await getDb();
+  if (!db) return false;
+  const result = await db.delete(threads)
+    .where(and(eq(threads.userId, userId), eq(threads.slug, slug)));
+  return affectedRows(result) === 1;
+}
+
+/** Shared selection rule for the Pick one cards and Wren's read-only context. */
+export async function getFocusResumePointContext(userId: number) {
+  const rows = await listThreads(userId);
+  const open = rows.filter((thread) => !thread.parked);
+  const nearestHardDate = open
+    .filter((thread) => thread.hardDate)
+    .sort((a, b) => (a.hardDate ?? "").localeCompare(b.hardDate ?? ""))[0] ?? null;
+  const selectedByCategory = new Map<string, Thread>();
+  for (const thread of open) {
+    if (!thread.nextAction.trim() || selectedByCategory.has(thread.category)) continue;
+    selectedByCategory.set(thread.category, thread);
+  }
+  return {
+    nearestHardDate: nearestHardDate
+      ? { hardDate: nearestHardDate.hardDate!, hardDateLabel: nearestHardDate.hardDateLabel, title: nearestHardDate.title }
+      : null,
+    choices: Array.from(selectedByCategory.values()).map((thread) => ({
+      category: thread.category,
+      title: thread.title,
+      nextAction: thread.nextAction,
+    })),
+    resumeThreads: open.slice(0, 5).map((thread) => ({ title: thread.title, nextAction: thread.nextAction })),
+  };
+}
+
+// ─── Connected assistant tokens ──────────────────────────────────────────────
+
+export async function listAssistantTokens(userId: number) {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select({
+    id: assistantTokens.id,
+    label: assistantTokens.label,
+    createdAt: assistantTokens.createdAt,
+    lastUsedAt: assistantTokens.lastUsedAt,
+    revokedAt: assistantTokens.revokedAt,
+  }).from(assistantTokens)
+    .where(eq(assistantTokens.userId, userId))
+    .orderBy(desc(assistantTokens.createdAt));
+}
+
+export async function countActiveAssistantTokens(userId: number): Promise<number> {
+  const db = await getDb();
+  if (!db) return 0;
+  const [row] = await db.select({ count: sql<number>`count(*)` }).from(assistantTokens)
+    .where(and(eq(assistantTokens.userId, userId), isNull(assistantTokens.revokedAt)));
+  return Number(row?.count ?? 0);
+}
+
+export async function createAssistantToken(data: InsertAssistantToken): Promise<AssistantToken> {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  await db.insert(assistantTokens).values(data);
+  const [record] = await db.select().from(assistantTokens).where(eq(assistantTokens.id, data.id)).limit(1);
+  if (!record) throw new Error("Assistant token was not available after creation");
+  return record;
+}
+
+export async function findAssistantTokenByHash(tokenHash: string): Promise<AssistantToken | null> {
+  const db = await getDb();
+  if (!db) return null;
+  const [record] = await db.select().from(assistantTokens)
+    .where(eq(assistantTokens.tokenHash, tokenHash))
+    .limit(1);
+  return record ?? null;
+}
+
+export async function markAssistantTokenUsed(id: string): Promise<void> {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(assistantTokens).set({ lastUsedAt: new Date() }).where(eq(assistantTokens.id, id));
+}
+
+export async function revokeAssistantToken(userId: number, id: string): Promise<boolean> {
+  const db = await getDb();
+  if (!db) return false;
+  const result = await db.update(assistantTokens).set({ revokedAt: new Date() })
+    .where(and(eq(assistantTokens.id, id), eq(assistantTokens.userId, userId), isNull(assistantTokens.revokedAt)));
+  return affectedRows(result) === 1;
 }
 
 // ─── Wren Letters ─────────────────────────────────────────────────────────────

@@ -9,6 +9,7 @@ import {
   getBookedFocusSessionForUser,
   getDb,
   getEstimationCalibration,
+  getFocusResumePointContext,
   getUpcomingBookedFocusSessions,
   getUserProfile,
   logSurfaceEvent as logSurfaceEventDb,
@@ -488,6 +489,19 @@ The user is currently reading "${chapter.title}" in "Permission to Start". This 
         }
       }
 
+      const asksWhereWasI = /\b(where (was|did) i (leave|stop)|what (was i|did i) (doing|working on)|what was my next step|remind me what i was)\b/i.test(input.message);
+      let resumePointBlock = "";
+      if (asksWhereWasI) {
+        const context = await getFocusResumePointContext(ctx.user.id);
+        const lines = context.resumeThreads
+          .filter((thread) => thread.nextAction.trim())
+          .slice(0, 3)
+          .map((thread) => `- ${thread.title}: ${thread.nextAction}`);
+        resumePointBlock = lines.length
+          ? `\n\nRESUME POINT (private, read-only context): The user asked where they left off. You may gently name these saved threads and their exact next action. Do not add tasks or alter this data.\n${lines.join("\n")}`
+          : "\n\nRESUME POINT: The user asked where they left off, but no saved next action is available. Say so plainly and invite them to name the smallest next move.";
+      }
+
       const systemPrompt = buildWrenSystemPrompt({
         intention: input.intention ?? "",
         durationMinutes: input.durationMinutes ?? 50,
@@ -507,7 +521,7 @@ The user is currently reading "${chapter.title}" in "Permission to Start". This 
         userId: ctx.user.id,
         maxTokens: 700,
         messages: [
-          { role: "system", content: systemPrompt + readingBridgeBlock },
+          { role: "system", content: systemPrompt + readingBridgeBlock + resumePointBlock },
           ...history,
           { role: "user", content: input.message },
         ],

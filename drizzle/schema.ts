@@ -10,6 +10,7 @@ import {
   text,
   timestamp,
   tinyint,
+  uniqueIndex,
   varchar,
 } from "drizzle-orm/mysql-core";
 
@@ -177,6 +178,51 @@ export const userProfiles = mysqlTable("user_profiles", {
 
 export type UserProfile = typeof userProfiles.$inferSelect;
 export type InsertUserProfile = typeof userProfiles.$inferInsert;
+
+// ─── Revision 10: Resume Point ───────────────────────────────────────────────
+// A member-owned, durable record of an open thread. This intentionally models
+// one next action as a single string rather than a task list.
+export const threads = mysqlTable("threads", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  userId: int("userId").notNull().references(() => users.id),
+  slug: varchar("slug", { length: 64 }).notNull(),
+  title: varchar("title", { length: 80 }).notNull(),
+  state: varchar("state", { length: 600 }).notNull().default(""),
+  nextAction: varchar("nextAction", { length: 200 }).notNull().default(""),
+  hardDate: varchar("hardDate", { length: 10 }),
+  hardDateLabel: varchar("hardDateLabel", { length: 80 }),
+  category: mysqlEnum("category", ["work", "home", "health", "money", "creative", "people", "other"]).notNull().default("other"),
+  parked: boolean("parked").notNull().default(false),
+  order: int("order").notNull().default(0),
+  touchedAt: timestamp("touchedAt").defaultNow().notNull(),
+  source: varchar("source", { length: 80 }).notNull().default("app"),
+  version: int("version").notNull().default(1),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [
+  uniqueIndex("threads_user_slug_unique").on(table.userId, table.slug),
+  index("threads_user_parked_order_idx").on(table.userId, table.parked, table.order),
+  index("threads_user_hard_date_idx").on(table.userId, table.hardDate),
+]);
+export type Thread = typeof threads.$inferSelect;
+export type InsertThread = typeof threads.$inferInsert;
+
+// Personal tokens provide an intentionally narrow authenticated boundary for
+// a member's chosen assistant. Raw token material is never persisted.
+export const assistantTokens = mysqlTable("assistant_tokens", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  userId: int("userId").notNull().references(() => users.id),
+  label: varchar("label", { length: 80 }).notNull(),
+  tokenHash: varchar("tokenHash", { length: 64 }).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  lastUsedAt: timestamp("lastUsedAt"),
+  revokedAt: timestamp("revokedAt"),
+}, (table) => [
+  uniqueIndex("assistant_tokens_hash_unique").on(table.tokenHash),
+  index("assistant_tokens_user_active_idx").on(table.userId, table.revokedAt),
+]);
+export type AssistantToken = typeof assistantTokens.$inferSelect;
+export type InsertAssistantToken = typeof assistantTokens.$inferInsert;
 
 // ─── Revision 9: Evidence-First State Records ─────────────────────────────────
 // These tables store only the member's authored operational context. They do not

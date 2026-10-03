@@ -39,6 +39,7 @@ import { loopsRouter } from "./routers/loops";
 import { foundingRouter } from "./routers/founding";
 import { conversionRouter } from "./routers/conversion";
 import { revisionNineRouter } from "./routers/revisionNine";
+import { threadsRouter } from "./routers/threads";
 import { revokeSession, getMemberCount } from "./db";
 import { protectedProcedure } from "./_core/trpc";
 
@@ -127,6 +128,7 @@ export const appRouter = router({
   founding: foundingRouter,
   conversion: conversionRouter,
   revisionNine: revisionNineRouter,
+  threads: threadsRouter,
 });
 
 export type AppRouter = typeof appRouter;

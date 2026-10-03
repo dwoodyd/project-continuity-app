@@ -66,6 +66,8 @@ const WaitlistPage        = lazy(() => import("./pages/WaitlistPage"));
 const BookStartPage       = lazy(() => import("./pages/BookStartPage"));
 const BookStartHerePage   = lazy(() => import("./pages/BookStartHerePage"));
 const RevisionNinePage    = lazy(() => import("./pages/RevisionNinePage"));
+const AssistantProtocolPage = lazy(() => import("./pages/AssistantProtocolPage"));
+const ResumePointPage = lazy(() => import("./pages/ResumePointPage"));
 
 // Minimal fallback shown while a lazy chunk loads (avoids blank flash)
 function PageLoader() {
@@ -124,12 +126,14 @@ function Router({ onPreviewIntro }: { onPreviewIntro: () => void }) {
               <Route path="/intelligence" component={IntelligencePage} />
               <Route path="/clarity" component={ClarityEnginePage} />
               <Route path="/evidence" component={EvidenceLogPage} />
+              <Route path="/resume-point" component={ResumePointPage} />
               <Route path="/admin/invites" component={AdminInviteCodesPage} />
               <Route path="/admin/feedback" component={AdminFeedbackPage} />
               <Route path="/admin/beta" component={AdminBetaCodesPage} />
               <Route path="/admin/study" component={AdminStudyPage} />
               <Route path="/admin/onboarding" component={AdminOnboardingFunnelPage} />
               <Route path="/admin/applications" component={AdminApplicationsPage} />
+              <Route path="/settings/assistant-protocol" component={AssistantProtocolPage} />
               <Route path="/settings" component={SettingsPage} />
               <Route path="/pro" component={ProPage} />
               <Route path="/pro/success" component={ProSuccessPage} />

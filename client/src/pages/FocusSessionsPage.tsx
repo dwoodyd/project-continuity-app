@@ -323,6 +323,7 @@ export default function FocusSessionsPage() {
   const { data: limitData } = trpc.focusSessions.checkWeeklyLimit.useQuery();
   const { data: artifactData, refetch: refetchArtifact } = trpc.focusSessions.getArtifact.useQuery();
   const { data: calibrationData } = trpc.focusSessions.getCalibration.useQuery();
+  const { refetch: refetchFocusResumePoint } = trpc.threads.getFocusContext.useQuery(undefined, { enabled: false });
   const startMutation = trpc.focusSessions.start.useMutation();
   const completeMutation = trpc.focusSessions.complete.useMutation();
   const wrenChatMutation = trpc.focusSessions.wrenChat.useMutation();
@@ -649,9 +650,14 @@ export default function FocusSessionsPage() {
       scheduleNextActivity("reading", false);
       scheduleCheckIns(durationMinutes);
 
+      const resumePoint = await refetchFocusResumePoint().catch(() => null);
+      const savedThread = resumePoint?.data?.resumeThreads.find((thread) => thread.nextAction.trim());
+
       // Show Wren's opening message — time-of-day vibe shift
       const hour = new Date().getHours();
-      const openingLine =
+      const openingLine = savedThread
+        ? `Picking back up ${savedThread.title}. You left it at ${savedThread.nextAction}`
+        :
         hour >= 5  && hour < 8  ? "You're early. Good. Let's start soft." :
         hour >= 8  && hour < 12 ? "I'm here. Let's work." :
         hour >= 12 && hour < 15 ? "Right after lunch. Good time to focus. I'm with you." :
@@ -664,7 +670,7 @@ export default function FocusSessionsPage() {
     } catch (e) {
       notify.error("Couldn't start the session — try again.");
     }
-  }, [limitData, intention, durationMinutes, hardStop, startMutation, scheduleNextActivity, activeBookingId]);
+  }, [limitData, intention, durationMinutes, hardStop, startMutation, scheduleNextActivity, activeBookingId, refetchFocusResumePoint]);
 
   const handleLaunchBookedSession = useCallback((booking: { id: number; intention: string | null; durationMinutes: number }) => {
     setIntention(booking.intention ?? "");

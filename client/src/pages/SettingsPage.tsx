@@ -40,6 +40,7 @@ import { useIntro } from "@/contexts/IntroContext";
 import { useNotifications } from "@/hooks/useNotifications";
 import { format } from "date-fns";
 import { PushPermissionInterstitial } from "@/components/PushPermissionInterstitial";
+import { ConnectedAssistantsCard } from "@/components/ConnectedAssistantsCard";
 
 // ─── Idea Processing Card ─────────────────────────────────────────────────────
 function IdeaProcessingCard({
@@ -923,6 +924,8 @@ export default function SettingsPage() {
               </button>
             </div>
           </div>
+
+          <ConnectedAssistantsCard onOpenInstructions={() => navigate("/settings/assistant-protocol")} />
 
           {/* Danger zone — delete account */}
           <div className="p-4 rounded-xl border border-destructive/30 bg-destructive/5 space-y-3">

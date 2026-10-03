@@ -96,6 +96,7 @@ import { useCrisisCheck } from "@/hooks/useCrisisCheck";
 import { BentoCard } from "@/components/BentoCard";
 import { useTransitionSound } from "@/hooks/useTransitionSound";
 import { PageMeta } from "@/components/PageMeta";
+import { ResumePointCards } from "@/components/ResumePointCards";
 import {
   DASHBOARD_MODULES,
   normalizeDashboardLayout,
@@ -1365,6 +1366,7 @@ export default function Home() {
   );
   const { data: activeProjects } = trpc.projects.listActive.useQuery(undefined, { enabled: authed });
   const { data: pausedProjects } = trpc.projects.listPaused.useQuery(undefined, { enabled: authed });
+  const { data: resumePointContext } = trpc.threads.getFocusContext.useQuery(undefined, { enabled: authed, staleTime: 60_000 });
   const utils = trpc.useUtils();
   const { data: dashboardLayoutData } = trpc.settings.getDashboardLayout.useQuery(undefined, {
     enabled: authed,
@@ -2588,6 +2590,14 @@ export default function Home() {
           <p className="text-sm text-foreground leading-relaxed">{todayPlan.generatedGuidance}</p>
         </div>
       )}
+
+      <ResumePointCards
+        context={resumePointContext}
+        onMoveToCapture={() => {
+          try { sessionStorage.setItem("continuary-resume-capture", JSON.stringify(resumePointContext?.choices ?? [])); } catch {}
+          navigate("/capture");
+        }}
+      />
 
       {/* ── Reading Bridge first-time prompt ─────────────────────────────── */}
       {showRbPrompt && (

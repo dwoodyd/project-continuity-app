@@ -2615,7 +2615,8 @@
 - [x] Replace unbounded Focus artifact and Today statistics reads with cursor-paginated and SQL aggregate queries; add and apply the two verified composite indexes in migration `0056_pink_fallen_one.sql`.
 - [x] Verify live `EXPLAIN` selects both Focus composite indexes and run the full suite: 57 files / 575 tests.
 - [ ] Run authenticated dashboard, check-in read-back, and AI-path load test only after a separate staging database and staging application environment are provisioned. Current project credentials cannot create a staging schema; production was deliberately not used as a substitute.
-- [ ] Confirm managed hosting instance/autoscaling plan and exact TiDB Cloud spending limit through the respective account consoles; these controls are not exposed through this project runtime or database connection.
+- [x] Confirm the managed database tier: TiDB Cloud Serverless (v8.5.3). Production Continuary uses Autoscale hosting; per-instance request capacity is elastic rather than a fixed instance count.
+- [ ] Pull the exact TiDB Cloud spending limit from the connected TiDB account console; that billing control is not exposed through the database connection or this project runtime.
 
 ## Reliability Audit Follow-through (Sep 26)
 - [x] Separate tRPC read and write quotas; routine signed-in reads now have a higher limit and the verified owner bypasses those limits for demos.
@@ -2624,11 +2625,19 @@
 - [x] Warm only the next onboarding scene and prioritize current/post-onboarding playback, retaining no-video pre-stage behavior for Focus landing and its active companion/PiP contract.
 - [x] Keep capture audio behind member-owned private storage checks; no permissive media CORS response is added.
 - [x] Confirm bounded Focus query paths and supporting composite index migration remain applied; preserve explicit regression coverage.
-- [ ] Confirm the managed host’s selected idle/autoscale mode from owner-visible hosting controls. Public documentation confirms that Autoscale modes can spin down, but the active-project metadata available to the builder does not expose the selected mode.
+- [x] Confirm the managed host’s selected idle/autoscale mode from owner-visible hosting controls: production Continuary uses **Autoscale**, which scales to zero when idle and cold-starts on demand; the separate private staging copy uses the same mode.
 - [ ] Run an authenticated staging load test after a separately provisioned staging target is available; no safe staging-host control is exposed in this workspace.
 
 ## Isolated Staging Deployment (Sep 27)
 - [x] Create an independent Continuary staging project from checkpoint `d2a4bf9c` with schema-only, empty data—no production member data or production domain.
 - [x] Restrict staging visibility to invited people; the owner is the sole invited member.
 - [x] Start managed publication under Autoscale hosting. The platform is still finalizing the deployment at the time of this tracker update; production `app.continuary.app` is untouched.
-- [ ] Record the staging URL and run the authenticated no-live-payment load suite after the platform reports publication complete.
+- [ ] Private staging is published at `continuary-otg7ynug.manus.space` on Autoscale with isolated data and no live payments. Obtain an authenticated deployed fixture session, then run the no-live-payment 1→1,500 host ramp; do not treat local staging results as a substitute.
+
+## Revision Brief 10 — Resume Point and Connected Assistants (Oct 3)
+- [x] Add member-owned Resume Point threads with one-two sentence state, a single next action, optional hard date, category, parking, order, optimistic versioning, and account-deletion coverage.
+- [x] Apply additive migration `0057_lame_the_hunter.sql` for Resume Point and hashed assistant-token records.
+- [x] Provide `/resume-point` under Reflect and a Today card with Continue, Capture, and book-ahead choices, sharing existing amber Time Sense token language without new colors.
+- [x] Add scoped Wren Resume Point context only when members ask where they left off; preserve Focus/PiP/media contracts.
+- [x] Provide hashed personal assistant tokens, Settings controls, an in-app protocol page, and authenticated token-scoped `/api/v1/threads` endpoints with per-token limits, named field errors, concurrency (`If-Match`) conflict responses, and no cacheable reads.
+- [x] Validate with TypeScript and the full suite (61 files / 593 tests); confirm the REST boundary returns 401 without or with an invalid bearer token.

@@ -23,6 +23,7 @@ import { ENV } from "./env";
 import { registerCalendarRoutes } from "../calendarRoutes";
 import { notifyOwner } from "./notification";
 import { sdk } from "./sdk";
+import { registerThreadsApi } from "../threadsApi";
 import {
   isReadOnlyTrpcRequest,
   isSignedInOwnerRequest,
@@ -344,6 +345,9 @@ async function startServer() {
   registerStorageProxy(app);
   registerOAuthRoutes(app);
   registerCalendarRoutes(app);
+  // Personal assistant REST API. tRPC powers the application; this intentionally
+  // separate, bearer-token boundary is for external assistant integrations.
+  registerThreadsApi(app);
 
   // ── Scheduled task endpoints ─────────────────────────────────────────────────
   // These routes accept POST from the Manus scheduled task agent using the
