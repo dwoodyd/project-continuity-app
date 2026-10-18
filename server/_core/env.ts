@@ -1,6 +1,9 @@
 export const ENV = {
   appId: process.env.VITE_APP_ID ?? "",
   cookieSecret: process.env.JWT_SECRET ?? "",
+  // Dedicated, deployment-shared secret for MCP OAuth access and consent
+  // artifacts. It must never inherit the app-session JWT key in production.
+  mcpOauthSigningSecret: process.env.MCP_OAUTH_SIGNING_SECRET ?? "",
   databaseUrl: process.env.DATABASE_URL ?? "",
   oAuthServerUrl: process.env.OAUTH_SERVER_URL ?? "",
   oAuthPortalUrl: process.env.VITE_OAUTH_PORTAL_URL ?? "https://manus.im",

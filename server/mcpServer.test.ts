@@ -31,4 +31,19 @@ describe("Revision 11 MCP OAuth security contract", () => {
     expect(source).toContain("completeMcpAuthorizationRequest(request.id, decision.userId)");
     expect(source).not.toContain("if (!sameOrigin(req, publicBase(req))) return res.sendStatus(403);\n    const id = typeof req.body?.request_id");
   });
+
+  it("uses a dedicated shared MCP signing secret and applies Helmet's nonce to consent styling", () => {
+    const source = readFileSync(resolve(process.cwd(), "server/mcpServer.ts"), "utf8");
+    const envSource = readFileSync(resolve(process.cwd(), "server/_core/env.ts"), "utf8");
+    expect(envSource).toContain("mcpOauthSigningSecret: process.env.MCP_OAUTH_SIGNING_SECRET");
+    expect(source).toContain("MCP_OAUTH_SIGNING_SECRET must be set to a 32+ character shared production secret.");
+    expect(source).toContain('update(`${mcpSigningSecret()}:continuary:mcp:access:v1`)');
+    expect(source).toContain('update(`${mcpSigningSecret()}:continuary:mcp:consent:v1`)');
+    expect(source).toContain('<style nonce="${safe(cspNonce)}">');
+    expect(source).toContain("renderConsent(request, client.name, publicBase(req), decisionToken, cspNonce)");
+  });
+
+  it("has a deployment-shared MCP OAuth signing key available to the test runtime", () => {
+    expect(process.env.MCP_OAUTH_SIGNING_SECRET?.length ?? 0).toBeGreaterThanOrEqual(32);
+  });
 });

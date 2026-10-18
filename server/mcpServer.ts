@@ -58,16 +58,24 @@ function jsonError(res: Response, status: number, code: string, message: string)
   res.status(status).set("Cache-Control", "no-store").json({ error: code, error_description: message });
 }
 function b64(bytes = 32) { return randomBytes(bytes).toString("base64url"); }
+function mcpSigningSecret() {
+  if (ENV.mcpOauthSigningSecret.length >= 32) return ENV.mcpOauthSigningSecret;
+  if (ENV.isProduction) {
+    throw new Error("MCP_OAUTH_SIGNING_SECRET must be set to a 32+ character shared production secret.");
+  }
+  // Local development remains convenient without weakening production. This
+  // value is only used where NODE_ENV is not production.
+  return ENV.cookieSecret || "continuary-local-mcp-oauth-development-secret";
+}
 function mcpKey() {
-  // This is deliberately a derived key and separate token type, so app-session
-  // JWTs cannot authenticate an MCP request even though the hosting platform
-  // currently provides one root signing secret.
-  return new TextEncoder().encode(createHash("sha256").update(`${ENV.cookieSecret}:continuary:mcp:access:v1`).digest("hex"));
+  // MCP artifacts use a dedicated deployment-shared key and therefore cannot
+  // be signed or verified with the app-session JWT secret.
+  return new TextEncoder().encode(createHash("sha256").update(`${mcpSigningSecret()}:continuary:mcp:access:v1`).digest("hex"));
 }
 function mcpConsentDecisionKey() {
   // A consent submission has a different purpose from an MCP access token. A
   // distinct key prevents either artifact from being accepted in the other flow.
-  return new TextEncoder().encode(createHash("sha256").update(`${ENV.cookieSecret}:continuary:mcp:consent:v1`).digest("hex"));
+  return new TextEncoder().encode(createHash("sha256").update(`${mcpSigningSecret()}:continuary:mcp:consent:v1`).digest("hex"));
 }
 function sameOrigin(req: Request, origin: string) {
   const supplied = req.header("origin");
@@ -159,9 +167,9 @@ function mcpUnauthorized(res: Response, req: Request) {
   res.set("WWW-Authenticate", `Bearer resource_metadata="${publicBase(req)}/.well-known/oauth-protected-resource/mcp", scope="${MCP_SCOPE}"`);
   return jsonError(res, 401, "invalid_token", "A valid Continuary MCP access token is required.");
 }
-function renderConsent(request: NonNullable<Awaited<ReturnType<typeof getMcpAuthorizationRequest>>>, clientName: string, base: string, decisionToken: string) {
+function renderConsent(request: NonNullable<Awaited<ReturnType<typeof getMcpAuthorizationRequest>>>, clientName: string, base: string, decisionToken: string, cspNonce: string) {
   const safe = (value: string) => value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Connect assistant · Continuary</title><style>body{margin:0;min-height:100vh;background:#080F26;color:#FDF4E0;font-family:Archivo,ui-sans-serif,system-ui;display:grid;place-items:center;padding:24px;box-sizing:border-box}.card{width:min(100%,480px);border:1px solid #273A5B;border-radius:20px;background:#0D1730;box-shadow:0 24px 70px rgb(0 0 0 / .36);overflow:hidden}.head{padding:22px 24px 18px;border-bottom:1px solid #273A5B;display:flex;gap:12px;align-items:center}.mark{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:#D8921822;color:#EFA201;font-weight:700}.eyebrow{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#B8C2D3}.title{margin:3px 0 0;font-family:Georgia,serif;font-size:25px}.body{padding:24px}.body p{line-height:1.55;color:#DCE5F3}.detail{background:#101D3B;border:1px solid #273A5B;border-radius:12px;padding:14px;margin:18px 0}.detail b{color:#FDF4E0}.detail span{display:block;color:#B8C2D3;font-size:13px;word-break:break-word;margin-top:5px}.actions{display:grid;gap:10px;margin-top:22px}.allow,.deny{border-radius:11px;padding:12px 14px;font:600 14px Archivo,system-ui;cursor:pointer}.allow{border:0;background:#EFA201;color:#080F26}.deny{border:1px solid #273A5B;background:transparent;color:#DCE5F3}</style></head><body><main class="card"><header class="head"><div class="mark">C</div><div><div class="eyebrow">Connected assistant</div><h1 class="title">Connect to Resume Point</h1></div></header><div class="body"><p><b>${safe(clientName)}</b> wants permission to read and update your Resume Point in Continuary.</p><div class="detail"><b>It can access</b><span>Resume Point threads only: their status, one next action, dates, and whether they are parked.</span></div><p>It cannot access Focus Sessions, Capture, Today, Wren, billing, or anything else in Continuary. You can revoke this connection at any time in Settings.</p><form class="actions" method="post" action="${base}/oauth/authorize/approve"><input type="hidden" name="decision_token" value="${safe(decisionToken)}"><button class="allow" type="submit">Allow Resume Point access</button></form><form method="post" action="${base}/oauth/authorize/deny"><input type="hidden" name="decision_token" value="${safe(decisionToken)}"><button class="deny" type="submit">Cancel</button></form></div></main></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Connect assistant · Continuary</title><style nonce="${safe(cspNonce)}">body{margin:0;min-height:100vh;background:#080F26;color:#FDF4E0;font-family:Archivo,ui-sans-serif,system-ui;display:grid;place-items:center;padding:24px;box-sizing:border-box}.card{width:min(100%,480px);border:1px solid #273A5B;border-radius:20px;background:#0D1730;box-shadow:0 24px 70px rgb(0 0 0 / .36);overflow:hidden}.head{padding:22px 24px 18px;border-bottom:1px solid #273A5B;display:flex;gap:12px;align-items:center}.mark{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:#D8921822;color:#EFA201;font-weight:700}.eyebrow{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#B8C2D3}.title{margin:3px 0 0;font-family:Georgia,serif;font-size:25px}.body{padding:24px}.body p{line-height:1.55;color:#DCE5F3}.detail{background:#101D3B;border:1px solid #273A5B;border-radius:12px;padding:14px;margin:18px 0}.detail b{color:#FDF4E0}.detail span{display:block;color:#B8C2D3;font-size:13px;word-break:break-word;margin-top:5px}.actions{display:grid;gap:10px;margin-top:22px}.allow,.deny{border-radius:11px;padding:12px 14px;font:600 14px Archivo,system-ui;cursor:pointer}.allow{border:0;background:#EFA201;color:#080F26}.deny{border:1px solid #273A5B;background:transparent;color:#DCE5F3}</style></head><body><main class="card"><header class="head"><div class="mark">C</div><div><div class="eyebrow">Connected assistant</div><h1 class="title">Connect to Resume Point</h1></div></header><div class="body"><p><b>${safe(clientName)}</b> wants permission to read and update your Resume Point in Continuary.</p><div class="detail"><b>It can access</b><span>Resume Point threads only: their status, one next action, dates, and whether they are parked.</span></div><p>It cannot access Focus Sessions, Capture, Today, Wren, billing, or anything else in Continuary. You can revoke this connection at any time in Settings.</p><form class="actions" method="post" action="${base}/oauth/authorize/approve"><input type="hidden" name="decision_token" value="${safe(decisionToken)}"><button class="allow" type="submit">Allow Resume Point access</button></form><form method="post" action="${base}/oauth/authorize/deny"><input type="hidden" name="decision_token" value="${safe(decisionToken)}"><button class="deny" type="submit">Cancel</button></form></div></main></body></html>`;
 }
 function safeRedirectError(redirectUri: string, code: string, state?: string) {
   const url = new URL(redirectUri); url.searchParams.set("error", code); if (state) url.searchParams.set("state", state); return url.toString();
@@ -243,7 +251,8 @@ export function registerMcpServer(app: express.Express) {
     if (request.userId === null) await bindMcpAuthorizationRequest(request.id, user.id); else if (request.userId !== user.id) return jsonError(res, 403, "access_denied", "This connection belongs to a different signed-in account.");
     const client = await getMcpClient(request.clientId); if (!client) return jsonError(res, 400, "invalid_client", "That assistant is no longer available.");
     const decisionToken = await issueMcpConsentDecision(request, user.id, req);
-    return res.type("html").send(renderConsent(request, client.name, publicBase(req), decisionToken));
+    const cspNonce = String((res.locals as { cspNonce?: string }).cspNonce ?? "");
+    return res.type("html").send(renderConsent(request, client.name, publicBase(req), decisionToken, cspNonce));
   });
   const decide = async (req: Request, res: Response, allowed: boolean) => {
     // Claude can submit this top-level form from a cross-site popup without
