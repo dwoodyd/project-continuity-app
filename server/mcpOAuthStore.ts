@@ -115,6 +115,25 @@ export async function bindMcpAuthorizationRequest(id: string, userId: number) {
   return (packet.affectedRows ?? 0) === 1;
 }
 
+/**
+ * Claims one authenticated consent decision exactly once. The browser decision
+ * state is short-lived and signed, while this compare-and-set protects the
+ * durable request from double-submit or replay across browser contexts.
+ */
+export async function completeMcpAuthorizationRequest(id: string, userId: number) {
+  const db = await getDb();
+  if (!db) return false;
+  const result = await db.update(mcpAuthorizationRequests).set({ completedAt: new Date() })
+    .where(and(
+      eq(mcpAuthorizationRequests.id, id),
+      eq(mcpAuthorizationRequests.userId, userId),
+      gt(mcpAuthorizationRequests.expiresAt, new Date()),
+      isNull(mcpAuthorizationRequests.completedAt),
+    ));
+  const packet = Array.isArray(result) ? result[0] as { affectedRows?: number } : result as { affectedRows?: number };
+  return (packet.affectedRows ?? 0) === 1;
+}
+
 export async function getOrCreateMcpGrant(userId: number, clientId: string, scope: string, resource: string) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
@@ -132,7 +151,7 @@ export async function getOrCreateMcpGrant(userId: number, clientId: string, scop
   return created!;
 }
 
-export async function issueMcpAuthorizationCode(input: { codeHash: string; userId: number; clientId: string; grantId: string; redirectUri: string; scope: string; resource: string; codeChallenge: string; requestId: string; }) {
+export async function issueMcpAuthorizationCode(input: { codeHash: string; userId: number; clientId: string; grantId: string; redirectUri: string; scope: string; resource: string; codeChallenge: string; }) {
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
   const now = new Date();
@@ -141,7 +160,6 @@ export async function issueMcpAuthorizationCode(input: { codeHash: string; userI
     redirectUri: input.redirectUri, scope: input.scope, resource: input.resource, codeChallenge: input.codeChallenge,
     expiresAt: new Date(now.getTime() + CODE_LIFETIME_MS), consumedAt: null, createdAt: now,
   });
-  await db.update(mcpAuthorizationRequests).set({ completedAt: now }).where(and(eq(mcpAuthorizationRequests.id, input.requestId), eq(mcpAuthorizationRequests.userId, input.userId), isNull(mcpAuthorizationRequests.completedAt)));
 }
 
 export async function consumeMcpAuthorizationCode(codeHash: string, clientId: string, redirectUri?: string) {

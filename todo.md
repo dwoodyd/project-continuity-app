@@ -2650,3 +2650,10 @@
 - [x] Added the Continuary-owned Resume Point consent screen. Existing sign-in continuity returns only to that fixed first-party screen after Manus sign-in, never a caller-controlled return URL.
 - [x] Added Settings > Connected assistants > Connected via MCP with immediate per-client revocation, plus the recommended connector instructions at `/settings/assistants/protocol`.
 - [x] Applied additive migration `0058_tough_shatterstar.sql`; verified all five MCP OAuth tables and grant indexes exist. Controlled verification passed DCR → consent → PKCE token → initialize → five-tool list → authorization-code replay rejection. All temporary audit clients were deleted afterward.
+
+## MCP OAuth Consent Approval Repair (Oct 18)
+- [x] Replace the cross-origin approval route’s app-session/origin dependency with a signed, five-minute consent decision minted only after the authenticated first-party consent page renders.
+- [x] Bind the decision to the specific authorization request, member, MCP client, and resource; derive its key separately from MCP access tokens; set no-referrer on the consent page.
+- [x] Claim the durable authorization request once before code issuance, so double-submit or replay of the same decision returns `invalid_request` and cannot mint a second code.
+- [x] Verify the exact reported cross-site case locally: an `Origin: https://claude.ai` approval POST with no app-session cookie returned a code; decision replay returned 400; PKCE code exchange returned 200 with the narrow `resume_point` scope.
+- [x] Complete TypeScript and the full suite: 62 files / 597 tests.

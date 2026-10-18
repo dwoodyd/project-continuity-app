@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createHash } from "crypto";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { MCP_RESOURCE, hashMcpSecret } from "./mcpOAuthStore";
 import { validateOneNextAction } from "./threads";
 
@@ -20,5 +22,13 @@ describe("Revision 11 MCP OAuth security contract", () => {
     const challenge = createHash("sha256").update(verifier).digest("base64url");
     expect(createHash("sha256").update(verifier).digest("base64url")).toBe(challenge);
     expect(createHash("sha256").update(`${verifier}x`).digest("base64url")).not.toBe(challenge);
+  });
+
+  it("uses a signed, single-use consent decision instead of requiring the app session on approval", () => {
+    const source = readFileSync(resolve(process.cwd(), "server/mcpServer.ts"), "utf8");
+    expect(source).toContain('name="decision_token"');
+    expect(source).toContain("verifyMcpConsentDecision(rawDecision, req)");
+    expect(source).toContain("completeMcpAuthorizationRequest(request.id, decision.userId)");
+    expect(source).not.toContain("if (!sameOrigin(req, publicBase(req))) return res.sendStatus(403);\n    const id = typeof req.body?.request_id");
   });
 });
