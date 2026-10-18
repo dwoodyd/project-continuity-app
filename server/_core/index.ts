@@ -344,6 +344,10 @@ async function startServer() {
   app.use("/api/oauth", oauthLimiter);
   registerStorageProxy(app);
   registerOAuthRoutes(app);
+  // Dedicated OAuth 2.1 authorization and bearer-only MCP resource surface.
+  // This is intentionally outside tRPC and exposes Resume Point tools only.
+  const { registerMcpServer } = await import("../mcpServer");
+  registerMcpServer(app);
   registerCalendarRoutes(app);
   // Personal assistant REST API. tRPC powers the application; this intentionally
   // separate, bearer-token boundary is for external assistant integrations.

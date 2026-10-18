@@ -31,6 +31,10 @@ export default function AssistantProtocolPage() {
         </p>
       </header>
       <section className="rounded-2xl border border-border bg-card p-4 space-y-3">
+        <div className="rounded-xl border border-border bg-muted/30 p-4">
+          <p className="text-sm font-semibold text-foreground">Connect with one click (recommended).</p>
+          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">In Claude, ChatGPT or any assistant that supports MCP connectors, add this URL as a custom connector: <code className="rounded bg-background px-1.5 py-0.5 text-xs text-foreground">https://app.continuary.app/mcp</code>. Sign in to Continuary when prompted. That is the whole setup.</p>
+        </div>
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm font-medium text-foreground">Copy-ready protocol</p>
           <button onClick={copy} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs font-medium text-foreground hover:bg-accent">

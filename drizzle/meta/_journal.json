@@ -407,6 +407,13 @@
       "when": 1791065551382,
       "tag": "0057_lame_the_hunter",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "5",
+      "when": 1792352260924,
+      "tag": "0058_tough_shatterstar",
+      "breakpoints": true
     }
   ]
 }

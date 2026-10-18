@@ -100,6 +100,21 @@ import {
   assistantTokens,
   AssistantToken,
   InsertAssistantToken,
+  mcpOAuthClients,
+  McpOAuthClient,
+  InsertMcpOAuthClient,
+  mcpOAuthGrants,
+  McpOAuthGrant,
+  InsertMcpOAuthGrant,
+  mcpAuthorizationRequests,
+  McpAuthorizationRequest,
+  InsertMcpAuthorizationRequest,
+  mcpAuthorizationCodes,
+  McpAuthorizationCode,
+  InsertMcpAuthorizationCode,
+  mcpRefreshTokens,
+  McpRefreshToken,
+  InsertMcpRefreshToken,
 } from "../drizzle/schema";
 
 // Query helpers intentionally do not expose a driver client. This leaves the
@@ -1083,6 +1098,10 @@ export async function deleteAllUserData(userId: number): Promise<void> {
   await db.delete(projectMemoryEvents).where(eq(projectMemoryEvents.userId, userId));
   await db.delete(focusSessions).where(eq(focusSessions.userId, userId));
   await db.delete(threadLocks).where(eq(threadLocks.userId, userId));
+  await db.delete(mcpRefreshTokens).where(eq(mcpRefreshTokens.userId, userId));
+  await db.delete(mcpAuthorizationCodes).where(eq(mcpAuthorizationCodes.userId, userId));
+  await db.delete(mcpAuthorizationRequests).where(eq(mcpAuthorizationRequests.userId, userId));
+  await db.delete(mcpOAuthGrants).where(eq(mcpOAuthGrants.userId, userId));
   await db.delete(assistantTokens).where(eq(assistantTokens.userId, userId));
   await db.delete(threads).where(eq(threads.userId, userId));
   await db.delete(wrenLetters).where(eq(wrenLetters.userId, userId));

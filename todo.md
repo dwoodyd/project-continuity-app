@@ -2641,3 +2641,12 @@
 - [x] Add scoped Wren Resume Point context only when members ask where they left off; preserve Focus/PiP/media contracts.
 - [x] Provide hashed personal assistant tokens, Settings controls, an in-app protocol page, and authenticated token-scoped `/api/v1/threads` endpoints with per-token limits, named field errors, concurrency (`If-Match`) conflict responses, and no cacheable reads.
 - [x] Validate with TypeScript and the full suite (61 files / 593 tests); confirm the REST boundary returns 401 without or with an invalid bearer token.
+
+
+## Revision Brief 11 — Resume Point MCP (2026-10-18)
+- [x] Added a remote, bearer-only Streamable HTTP MCP endpoint at `/mcp`, pinned to the requested 2025-06-18 session profile (`POST`/`GET`/`DELETE` plus `Mcp-Session-Id`). The current 2026 transport profile removed those session methods, so this intentional compatibility choice must not be mistaken for 2026 session behavior.
+- [x] Added OAuth 2.1 support: protected-resource and authorization-server discovery metadata, dynamic client registration, authorization-code flow with mandatory S256 PKCE, one-hour audience-bound MCP access tokens, hashed rotating refresh tokens, and per-client revocation.
+- [x] Restricted MCP access to `resume_point` and exactly five tools: `list_threads`, `upsert_thread`, `complete_next_action`, `park_thread`, and `get_summary`. Every tool derives ownership from the verified bearer token only.
+- [x] Added the Continuary-owned Resume Point consent screen. Existing sign-in continuity returns only to that fixed first-party screen after Manus sign-in, never a caller-controlled return URL.
+- [x] Added Settings > Connected assistants > Connected via MCP with immediate per-client revocation, plus the recommended connector instructions at `/settings/assistants/protocol`.
+- [x] Applied additive migration `0058_tough_shatterstar.sql`; verified all five MCP OAuth tables and grant indexes exist. Controlled verification passed DCR → consent → PKCE token → initialize → five-tool list → authorization-code replay rejection. All temporary audit clients were deleted afterward.

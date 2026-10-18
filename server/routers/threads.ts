@@ -22,6 +22,7 @@ import {
   validateThreadState,
 } from "../threads";
 import { protectedProcedure, router } from "../_core/trpc";
+import { listMcpConnectionsForUser, revokeMcpConnectionForUser } from "../mcpServer";
 
 const categorySchema = z.enum(THREAD_CATEGORIES);
 const writeSchema = z.object({
@@ -143,6 +144,17 @@ export const threadsRouter = router({
       .input(z.object({ id: z.string().uuid() }).strict())
       .mutation(async ({ ctx, input }) => {
         const revoked = await revokeAssistantToken(ctx.user.id, input.id);
+        if (!revoked) throw new TRPCError({ code: "NOT_FOUND" });
+        return { ok: true };
+      }),
+  }),
+
+  mcp: router({
+    list: protectedProcedure.query(async ({ ctx }) => listMcpConnectionsForUser(ctx.user.id)),
+    revoke: protectedProcedure
+      .input(z.object({ clientId: z.string().uuid() }).strict())
+      .mutation(async ({ ctx, input }) => {
+        const revoked = await revokeMcpConnectionForUser(ctx.user.id, input.clientId);
         if (!revoked) throw new TRPCError({ code: "NOT_FOUND" });
         return { ok: true };
       }),

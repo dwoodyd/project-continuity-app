@@ -9,6 +9,7 @@ type Props = { onOpenInstructions: () => void };
 export function ConnectedAssistantsCard({ onOpenInstructions }: Props) {
   const utils = trpc.useUtils();
   const { data: tokens } = trpc.threads.tokens.list.useQuery();
+  const { data: mcpConnections } = trpc.threads.mcp.list.useQuery();
   const [label, setLabel] = useState("");
   const [newToken, setNewToken] = useState<string | null>(null);
   const create = trpc.threads.tokens.create.useMutation({
@@ -25,6 +26,13 @@ export function ConnectedAssistantsCard({ onOpenInstructions }: Props) {
       notify.saved("Assistant token revoked.");
     },
     onError: () => notify.error("Couldn’t revoke that token."),
+  });
+  const revokeMcp = trpc.threads.mcp.revoke.useMutation({
+    onSuccess: async () => {
+      await utils.threads.mcp.list.invalidate();
+      notify.saved("MCP assistant revoked.");
+    },
+    onError: () => notify.error("Couldn’t revoke that MCP assistant."),
   });
 
   const copyToken = async () => {
@@ -84,6 +92,28 @@ export function ConnectedAssistantsCard({ onOpenInstructions }: Props) {
           ))}
         </div>
       )}
+
+      <div className="space-y-2 border-t border-border pt-3">
+        <div>
+          <p className="text-xs font-semibold text-foreground">Connected via MCP</p>
+          <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">Assistants connected through the one-click Resume Point connector. Revoking one signs it out immediately.</p>
+        </div>
+        {(mcpConnections?.length ?? 0) === 0 ? (
+          <p className="rounded-lg border border-dashed border-border px-3 py-2 text-[11px] text-muted-foreground">No MCP assistants are connected yet.</p>
+        ) : (
+          <div className="divide-y divide-border rounded-lg border border-border">
+            {mcpConnections?.map((connection) => (
+              <div key={connection.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-medium text-foreground">{connection.clientName}</p>
+                  <p className="text-[11px] text-muted-foreground">{connection.revokedAt ? "Revoked" : connection.lastUsedAt ? `Used ${new Date(connection.lastUsedAt).toLocaleDateString()}` : `Connected ${new Date(connection.createdAt).toLocaleDateString()}`}</p>
+                </div>
+                {!connection.revokedAt && <button onClick={() => revokeMcp.mutate({ clientId: connection.clientId })} disabled={revokeMcp.isPending} className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground hover:text-destructive disabled:opacity-50"><RotateCcw className="h-3.5 w-3.5" />Revoke</button>}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </section>
   );
 }

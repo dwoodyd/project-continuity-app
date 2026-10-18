@@ -66,6 +66,13 @@ export function registerOAuthRoutes(app: Express) {
       const cookieOptions = getSessionCookieOptions(req);
       res.cookie(COOKIE_NAME, sessionToken, { ...cookieOptions, maxAge: ONE_YEAR_MS });
 
+      // An MCP authorization request has already been validated and stored
+      // server-side. Return only to this fixed first-party route after the
+      // normal Manus sign-in completes; never accept arbitrary return URLs.
+      if (req.headers.cookie?.includes("continuary_mcp_authorization=")) {
+        res.redirect(302, "/oauth/authorize/continue");
+        return;
+      }
       res.redirect(302, "/");
     } catch (error: any) {
       const detail = error?.response?.data ?? error?.message ?? String(error);

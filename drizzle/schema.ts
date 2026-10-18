@@ -224,6 +224,93 @@ export const assistantTokens = mysqlTable("assistant_tokens", {
 export type AssistantToken = typeof assistantTokens.$inferSelect;
 export type InsertAssistantToken = typeof assistantTokens.$inferInsert;
 
+// ─── Revision 11: MCP OAuth 2.1 ─────────────────────────────────────────────
+// These tables deliberately represent authorization separately from the app
+// session cookie. Raw authorization, access, and refresh tokens are never
+// stored; only cryptographic hashes and the minimum grant metadata persist.
+export const mcpOAuthClients = mysqlTable("mcp_oauth_clients", {
+  id: varchar("id", { length: 64 }).primaryKey(),
+  name: varchar("name", { length: 160 }).notNull(),
+  redirectUris: text("redirectUris").notNull(),
+  tokenEndpointAuthMethod: varchar("tokenEndpointAuthMethod", { length: 32 }).notNull().default("none"),
+  clientSecretHash: varchar("clientSecretHash", { length: 64 }),
+  clientSecretExpiresAt: timestamp("clientSecretExpiresAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  lastUsedAt: timestamp("lastUsedAt"),
+  revokedAt: timestamp("revokedAt"),
+});
+export type McpOAuthClient = typeof mcpOAuthClients.$inferSelect;
+export type InsertMcpOAuthClient = typeof mcpOAuthClients.$inferInsert;
+
+export const mcpOAuthGrants = mysqlTable("mcp_oauth_grants", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  userId: int("userId").notNull().references(() => users.id),
+  clientId: varchar("clientId", { length: 64 }).notNull().references(() => mcpOAuthClients.id),
+  scope: varchar("scope", { length: 80 }).notNull(),
+  resource: varchar("resource", { length: 500 }).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  lastUsedAt: timestamp("lastUsedAt"),
+  revokedAt: timestamp("revokedAt"),
+}, (table) => [
+  uniqueIndex("mcp_oauth_grants_user_client_unique").on(table.userId, table.clientId),
+  index("mcp_oauth_grants_user_active_idx").on(table.userId, table.revokedAt),
+]);
+export type McpOAuthGrant = typeof mcpOAuthGrants.$inferSelect;
+export type InsertMcpOAuthGrant = typeof mcpOAuthGrants.$inferInsert;
+
+export const mcpAuthorizationRequests = mysqlTable("mcp_authorization_requests", {
+  id: varchar("id", { length: 64 }).primaryKey(),
+  userId: int("userId").references(() => users.id),
+  clientId: varchar("clientId", { length: 64 }).notNull().references(() => mcpOAuthClients.id),
+  redirectUri: text("redirectUri").notNull(),
+  state: text("state"),
+  scope: varchar("scope", { length: 80 }).notNull(),
+  resource: varchar("resource", { length: 500 }).notNull(),
+  codeChallenge: varchar("codeChallenge", { length: 128 }).notNull(),
+  expiresAt: timestamp("expiresAt").notNull(),
+  completedAt: timestamp("completedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [index("mcp_authorization_requests_expires_idx").on(table.expiresAt)]);
+export type McpAuthorizationRequest = typeof mcpAuthorizationRequests.$inferSelect;
+export type InsertMcpAuthorizationRequest = typeof mcpAuthorizationRequests.$inferInsert;
+
+export const mcpAuthorizationCodes = mysqlTable("mcp_authorization_codes", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  codeHash: varchar("codeHash", { length: 64 }).notNull().unique(),
+  userId: int("userId").notNull().references(() => users.id),
+  clientId: varchar("clientId", { length: 64 }).notNull().references(() => mcpOAuthClients.id),
+  grantId: varchar("grantId", { length: 36 }).notNull().references(() => mcpOAuthGrants.id),
+  redirectUri: text("redirectUri").notNull(),
+  scope: varchar("scope", { length: 80 }).notNull(),
+  resource: varchar("resource", { length: 500 }).notNull(),
+  codeChallenge: varchar("codeChallenge", { length: 128 }).notNull(),
+  expiresAt: timestamp("expiresAt").notNull(),
+  consumedAt: timestamp("consumedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [index("mcp_authorization_codes_expires_idx").on(table.expiresAt)]);
+export type McpAuthorizationCode = typeof mcpAuthorizationCodes.$inferSelect;
+export type InsertMcpAuthorizationCode = typeof mcpAuthorizationCodes.$inferInsert;
+
+export const mcpRefreshTokens = mysqlTable("mcp_refresh_tokens", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  tokenHash: varchar("tokenHash", { length: 64 }).notNull().unique(),
+  userId: int("userId").notNull().references(() => users.id),
+  clientId: varchar("clientId", { length: 64 }).notNull().references(() => mcpOAuthClients.id),
+  grantId: varchar("grantId", { length: 36 }).notNull().references(() => mcpOAuthGrants.id),
+  scope: varchar("scope", { length: 80 }).notNull(),
+  resource: varchar("resource", { length: 500 }).notNull(),
+  expiresAt: timestamp("expiresAt").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  lastUsedAt: timestamp("lastUsedAt"),
+  revokedAt: timestamp("revokedAt"),
+  replacedById: varchar("replacedById", { length: 36 }),
+}, (table) => [
+  index("mcp_refresh_tokens_grant_active_idx").on(table.grantId, table.revokedAt),
+  index("mcp_refresh_tokens_user_active_idx").on(table.userId, table.revokedAt),
+]);
+export type McpRefreshToken = typeof mcpRefreshTokens.$inferSelect;
+export type InsertMcpRefreshToken = typeof mcpRefreshTokens.$inferInsert;
+
 // ─── Revision 9: Evidence-First State Records ─────────────────────────────────
 // These tables store only the member's authored operational context. They do not
 // create scores, streaks, or engagement targets.
