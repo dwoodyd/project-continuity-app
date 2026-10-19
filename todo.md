@@ -2676,3 +2676,9 @@
 - [x] Database audit confirmed the real 5:41 PM Pacific Allow POST reached the server: request `O1XlbQ9t3lLQWa5k-rlgp6zt3e6sqodN6Dqi7gb7ztE` completed at 17:41:12 and issued an unconsumed code for Claude’s registered `https://claude.ai/api/mcp/auth_callback`. A second real Claude attempt at 17:42 also reached and completed.
 - [x] Defer Allow’s visual disabled state with `window.setTimeout(..., 0)` inside the native submit listener, so Safari starts form navigation before the button is disabled. No request cancellation, JavaScript fetch, or second code path was added.
 - [x] Add regression coverage for the deferred native-submit timing and validate TypeScript plus the full suite: 62 files / 601 tests.
+
+## Plain Native Consent Form Correction (Oct 19)
+- [x] Remove the consent-page script entirely. The rendered decision page now contains only ordinary POST forms and submit buttons—no `<script>`, listener, `fetch`, `preventDefault`, or button mutation.
+- [x] Set both decision forms to `target="_top"` so a consent page presented in an integration frame must navigate the top-level context to the callback response.
+- [x] Preserve the server-side 302, same-code replay, PKCE binding, and state behavior. Source audit confirms no client-side submission code; TypeScript and all 62 test files / 601 tests pass.
+- [ ] Owner retest: confirm a fresh real Claude connection reaches `claude.ai/api/mcp/auth_callback` in Safari and Chrome after one Allow tap.

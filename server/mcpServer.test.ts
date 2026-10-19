@@ -46,14 +46,14 @@ describe("Revision 11 MCP OAuth security contract", () => {
     expect(storeSource).toContain('return "expired_time";');
   });
 
-  it("uses one native approve form and redirects an approval replay to the same unconsumed PKCE code", () => {
+  it("uses a script-free top-level native approve form and redirects an approval replay to the same unconsumed PKCE code", () => {
     const source = readFileSync(resolve(process.cwd(), "server/mcpServer.ts"), "utf8");
     const consentSource = source.slice(source.indexOf("function renderConsent"), source.indexOf("function safeRedirectError"));
-    expect(consentSource).toContain('id="mcp-approve-form"');
-    expect(consentSource).toContain('method="post" action="${base}/oauth/authorize/approve"');
-    expect(consentSource).toContain('form.addEventListener("submit"');
-    expect(consentSource).toContain("window.setTimeout");
-    expect(consentSource).toContain('button.setAttribute("disabled","")');
+    expect(consentSource).toContain('method="post" action="${base}/oauth/authorize/approve" target="_top"');
+    expect(consentSource).toContain('<button class="allow" type="submit">Allow Resume Point access</button>');
+    expect(consentSource).not.toContain("<script");
+    expect(consentSource).not.toContain("addEventListener");
+    expect(consentSource).not.toContain("preventDefault");
     expect(consentSource).not.toContain("fetch(");
     expect(source).toContain("getUnconsumedMcpAuthorizationCode");
     expect(source).toContain("redirectExistingMcpApproval");
