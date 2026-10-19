@@ -2671,3 +2671,8 @@
 - [x] Derive one high-entropy authorization code deterministically from the signed deployment key and the specific request/PKCE binding; store only its hash.
 - [x] First approval returns `302` to the registered client `redirect_uri` with the PKCE-bound code and original state. A replay while the same code is unconsumed and valid returns the same `302`, not JSON or a second code.
 - [x] Validate TypeScript and the complete suite: 62 files / 601 tests. A real Claude browser-flow retest remains for the owner after this checkpoint is live.
+
+## Safari Consent Submit Timing Repair (Oct 18)
+- [x] Database audit confirmed the real 5:41 PM Pacific Allow POST reached the server: request `O1XlbQ9t3lLQWa5k-rlgp6zt3e6sqodN6Dqi7gb7ztE` completed at 17:41:12 and issued an unconsumed code for Claude’s registered `https://claude.ai/api/mcp/auth_callback`. A second real Claude attempt at 17:42 also reached and completed.
+- [x] Defer Allow’s visual disabled state with `window.setTimeout(..., 0)` inside the native submit listener, so Safari starts form navigation before the button is disabled. No request cancellation, JavaScript fetch, or second code path was added.
+- [x] Add regression coverage for the deferred native-submit timing and validate TypeScript plus the full suite: 62 files / 601 tests.

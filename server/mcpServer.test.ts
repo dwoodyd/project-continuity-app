@@ -52,6 +52,7 @@ describe("Revision 11 MCP OAuth security contract", () => {
     expect(consentSource).toContain('id="mcp-approve-form"');
     expect(consentSource).toContain('method="post" action="${base}/oauth/authorize/approve"');
     expect(consentSource).toContain('form.addEventListener("submit"');
+    expect(consentSource).toContain("window.setTimeout");
     expect(consentSource).toContain('button.setAttribute("disabled","")');
     expect(consentSource).not.toContain("fetch(");
     expect(source).toContain("getUnconsumedMcpAuthorizationCode");
