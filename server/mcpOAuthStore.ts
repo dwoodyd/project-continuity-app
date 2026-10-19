@@ -106,6 +106,19 @@ export async function getMcpAuthorizationRequest(id: string) {
   return record;
 }
 
+/**
+ * Retrieves an authorization request without hiding its terminal state. This is
+ * used only to give the member and operational logs an accurate explanation
+ * after a consent decision has failed. It never exposes token material.
+ */
+export async function getMcpAuthorizationRequestById(id: string) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const [record] = await db.select().from(mcpAuthorizationRequests)
+    .where(eq(mcpAuthorizationRequests.id, id)).limit(1);
+  return record;
+}
+
 export async function bindMcpAuthorizationRequest(id: string, userId: number) {
   const db = await getDb();
   if (!db) return false;
@@ -120,9 +133,23 @@ export async function bindMcpAuthorizationRequest(id: string, userId: number) {
  * state is short-lived and signed, while this compare-and-set protects the
  * durable request from double-submit or replay across browser contexts.
  */
-export async function completeMcpAuthorizationRequest(id: string, userId: number) {
+export type McpAuthorizationClaimResult =
+  | "claimed"
+  | "not_found"
+  | "user_mismatch"
+  | "already_consumed"
+  | "expired_time"
+  | "claim_conflict";
+
+export async function completeMcpAuthorizationRequest(id: string, userId: number): Promise<McpAuthorizationClaimResult> {
   const db = await getDb();
-  if (!db) return false;
+  if (!db) return "claim_conflict";
+  const [record] = await db.select().from(mcpAuthorizationRequests)
+    .where(eq(mcpAuthorizationRequests.id, id)).limit(1);
+  if (!record) return "not_found";
+  if (record.userId !== userId) return "user_mismatch";
+  if (record.completedAt) return "already_consumed";
+  if (record.expiresAt <= new Date()) return "expired_time";
   const result = await db.update(mcpAuthorizationRequests).set({ completedAt: new Date() })
     .where(and(
       eq(mcpAuthorizationRequests.id, id),
@@ -131,7 +158,17 @@ export async function completeMcpAuthorizationRequest(id: string, userId: number
       isNull(mcpAuthorizationRequests.completedAt),
     ));
   const packet = Array.isArray(result) ? result[0] as { affectedRows?: number } : result as { affectedRows?: number };
-  return (packet.affectedRows ?? 0) === 1;
+  if ((packet.affectedRows ?? 0) === 1) return "claimed";
+
+  // A simultaneous approval or elapsed expiry can make the compare-and-set
+  // lose after the initial read. Re-read once so callers get a truthful reason.
+  const [latest] = await db.select().from(mcpAuthorizationRequests)
+    .where(eq(mcpAuthorizationRequests.id, id)).limit(1);
+  if (!latest) return "not_found";
+  if (latest.userId !== userId) return "user_mismatch";
+  if (latest.completedAt) return "already_consumed";
+  if (latest.expiresAt <= new Date()) return "expired_time";
+  return "claim_conflict";
 }
 
 export async function getOrCreateMcpGrant(userId: number, clientId: string, scope: string, resource: string) {

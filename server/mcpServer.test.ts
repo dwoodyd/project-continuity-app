@@ -32,6 +32,20 @@ describe("Revision 11 MCP OAuth security contract", () => {
     expect(source).not.toContain("if (!sameOrigin(req, publicBase(req))) return res.sendStatus(403);\n    const id = typeof req.body?.request_id");
   });
 
+  it("reports the actual consent rejection cause without resolving an unrelated app session", () => {
+    const source = readFileSync(resolve(process.cwd(), "server/mcpServer.ts"), "utf8");
+    const storeSource = readFileSync(resolve(process.cwd(), "server/mcpOAuthStore.ts"), "utf8");
+    const decideSource = source.slice(source.indexOf("  const decide = async"), source.indexOf('  router.post("/oauth/token"'));
+    expect(source).toContain("getMcpAuthorizationRequestById(decision.requestId)");
+    expect(source).toContain('rejectMcpConsent(res, "already_consumed", audit)');
+    expect(source).toContain('rejectMcpConsent(res, "user_mismatch"');
+    expect(source).toContain("This connection was already approved. Return to your assistant to finish connecting.");
+    expect(decideSource).not.toContain("requestUser(req)");
+    expect(storeSource).toContain('export type McpAuthorizationClaimResult =');
+    expect(storeSource).toContain('return "already_consumed";');
+    expect(storeSource).toContain('return "expired_time";');
+  });
+
   it("uses a dedicated shared MCP signing secret and applies Helmet's nonce to consent styling", () => {
     const source = readFileSync(resolve(process.cwd(), "server/mcpServer.ts"), "utf8");
     const envSource = readFileSync(resolve(process.cwd(), "server/_core/env.ts"), "utf8");

@@ -19,6 +19,7 @@ import {
   createMcpAuthorizationRequest,
   getActiveMcpGrant,
   getMcpAuthorizationRequest,
+  getMcpAuthorizationRequestById,
   getMcpClient,
   getOrCreateMcpGrant,
   hashMcpSecret,
@@ -56,6 +57,36 @@ function mcpResource(req?: Request) { return `${publicBase(req)}/mcp`; }
 function issuer(req?: Request) { return publicBase(req); }
 function jsonError(res: Response, status: number, code: string, message: string) {
   res.status(status).set("Cache-Control", "no-store").json({ error: code, error_description: message });
+}
+type McpConsentRejectionReason =
+  | "invalid_decision"
+  | "not_found"
+  | "user_mismatch"
+  | "client_mismatch"
+  | "resource_mismatch"
+  | "already_consumed"
+  | "expired_time"
+  | "claim_conflict";
+function rejectMcpConsent(
+  res: Response,
+  reason: McpConsentRejectionReason,
+  details: Record<string, string | number | null | undefined> = {},
+) {
+  // Do not log raw decision tokens, authorization codes, or refresh tokens.
+  // These stable IDs are enough to correlate a real consent failure with its
+  // durable request record without exposing reusable credentials.
+  console.warn("[MCP OAuth] Consent decision rejected", JSON.stringify({ reason, ...details }));
+  const message: Record<McpConsentRejectionReason, string> = {
+    invalid_decision: "This approval form could not be verified. Return to your assistant and try again.",
+    not_found: "This connection request could not be found. Return to your assistant and try again.",
+    user_mismatch: "This connection belongs to a different Continuary account.",
+    client_mismatch: "This connection request no longer matches that assistant. Return to your assistant and try again.",
+    resource_mismatch: "This connection request no longer matches Continuary. Return to your assistant and try again.",
+    already_consumed: "This connection was already approved. Return to your assistant to finish connecting.",
+    expired_time: "This connection request expired. Return to your assistant and try again.",
+    claim_conflict: "This connection is being finalized. Return to your assistant and try again.",
+  };
+  return jsonError(res, reason === "user_mismatch" ? 403 : 400, reason === "user_mismatch" ? "access_denied" : "invalid_request", message[reason]);
 }
 function b64(bytes = 32) { return randomBytes(bytes).toString("base64url"); }
 function mcpSigningSecret() {
@@ -263,13 +294,18 @@ export function registerMcpServer(app: express.Express) {
     const rawDecision = typeof req.body?.decision_token === "string" ? req.body.decision_token : "";
     const decision = rawDecision ? await verifyMcpConsentDecision(rawDecision, req) : null;
     if (!decision) {
-      console.warn("[MCP OAuth] Consent decision rejected: missing or invalid signed state.");
-      return jsonError(res, 400, "invalid_request", "This connection request expired. Return to your assistant and try again.");
+      return rejectMcpConsent(res, "invalid_decision");
     }
-    const request = await getMcpAuthorizationRequest(decision.requestId);
-    if (!request || request.userId !== decision.userId || request.clientId !== decision.clientId || request.resource !== decision.resource) return jsonError(res, 400, "invalid_request", "This connection request expired. Return to your assistant and try again.");
+    const request = await getMcpAuthorizationRequestById(decision.requestId);
+    const audit = { requestId: decision.requestId, decisionUserId: decision.userId, decisionClientId: decision.clientId };
+    if (!request) return rejectMcpConsent(res, "not_found", audit);
+    if (request.userId !== decision.userId) return rejectMcpConsent(res, "user_mismatch", { ...audit, requestUserId: request.userId });
+    if (request.clientId !== decision.clientId) return rejectMcpConsent(res, "client_mismatch", { ...audit, requestClientId: request.clientId });
+    if (request.resource !== decision.resource) return rejectMcpConsent(res, "resource_mismatch", { ...audit, requestResource: request.resource });
+    if (request.completedAt) return rejectMcpConsent(res, "already_consumed", audit);
+    if (request.expiresAt <= new Date()) return rejectMcpConsent(res, "expired_time", audit);
     const claimed = await completeMcpAuthorizationRequest(request.id, decision.userId);
-    if (!claimed) return jsonError(res, 400, "invalid_request", "This connection request expired. Return to your assistant and try again.");
+    if (claimed !== "claimed") return rejectMcpConsent(res, claimed, audit);
     if (!allowed) return res.redirect(302, safeRedirectError(request.redirectUri, "access_denied", request.state ?? undefined));
     const grant = await getOrCreateMcpGrant(decision.userId, request.clientId, request.scope, request.resource); const code = b64(32); await issueMcpAuthorizationCode({ codeHash: hashMcpSecret(code), userId: decision.userId, clientId: request.clientId, grantId: grant.id, redirectUri: request.redirectUri, scope: request.scope, resource: request.resource, codeChallenge: request.codeChallenge });
     const url = new URL(request.redirectUri); url.searchParams.set("code", code); if (request.state) url.searchParams.set("state", request.state); return res.clearCookie(AUTH_REQUEST_COOKIE, getSessionCookieOptions(req)).redirect(302, url.toString());

@@ -2657,3 +2657,10 @@
 - [x] Claim the durable authorization request once before code issuance, so double-submit or replay of the same decision returns `invalid_request` and cannot mint a second code.
 - [x] Verify the exact reported cross-site case locally: an `Origin: https://claude.ai` approval POST with no app-session cookie returned a code; decision replay returned 400; PKCE code exchange returned 200 with the narrow `resume_point` scope.
 - [x] Complete TypeScript and the full suite: 62 files / 597 tests.
+
+## Real Claude MCP Authorization Audit (Oct 18)
+- [x] Audited the real Claude DCR client and founder account rather than a disposable test client. Authorization request `l4YJt1H68QJVyaMyVfkPW40wWlyJ3BXJUIsZbOCOt1A` was created at 17:18:14 PT, completed at 17:18:24 PT, and generated an unconsumed, PKCE-bound code for user `1` and client `b387810a-e0c8-4a62-a5c6-0c49e5ba7792`.
+- [x] Confirmed this was not a missing record, user/client/resource mismatch, timeout, or signing-key issue. The approval handler resolves the member only from the signed consent decision; it does not resolve an app session or Manus openId on the POST.
+- [x] Add durable, structured rejection diagnostics for invalid decision, not-found, user/client/resource mismatch, already-consumed, expiry, and claim contention without logging reusable credential material.
+- [x] Preserve one-time approval and PKCE security; a repeat approval reports “already approved” rather than the misleading expired message and never issues another authorization code.
+- [x] Validate with TypeScript and the full suite: 62 files / 600 tests.
