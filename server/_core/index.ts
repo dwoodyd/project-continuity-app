@@ -135,9 +135,17 @@ async function startServer() {
       contentSecurityPolicy: {
         directives: {
           defaultSrc: ["'self'"],
-          scriptSrc: process.env.NODE_ENV === "production"
-            ? ["'self'", CDN_ORIGIN]
-            : ["'self'", "'unsafe-inline'", "'unsafe-eval'", CDN_ORIGIN],
+          // The consent page uses one nonce-bound listener solely to disable
+          // its native Allow button after submission. Keep inline scripts
+          // blocked in production; this permits only the per-request nonce.
+          scriptSrc: [
+            "'self'",
+            (_req: IncomingMessage, res: ServerResponse<IncomingMessage>) =>
+              `'nonce-${(res as any).locals.cspNonce}'`,
+            ...(process.env.NODE_ENV === "production"
+              ? [CDN_ORIGIN]
+              : ["'unsafe-inline'", "'unsafe-eval'", CDN_ORIGIN]),
+          ],
           // SECURITY NOTE (Fix 4): 'unsafe-inline' is present in styleSrc for BOTH
           // development and production because Tailwind CSS-in-JS and shadcn/ui inject
           // styles at runtime via <style> tags that cannot be attributed to a nonce.

@@ -199,6 +199,31 @@ export async function issueMcpAuthorizationCode(input: { codeHash: string; userI
   });
 }
 
+/**
+ * Returns only an authorization code that is still safe to redirect. The
+ * caller holds the raw code derivation; the database continues to hold only
+ * its hash. This makes a duplicate browser form submission idempotent without
+ * issuing a second code or accepting a consumed code.
+ */
+export async function getUnconsumedMcpAuthorizationCode(input: {
+  codeHash: string; userId: number; clientId: string; redirectUri: string; scope: string; resource: string; codeChallenge: string;
+}) {
+  const db = await getDb();
+  if (!db) return undefined;
+  const [record] = await db.select().from(mcpAuthorizationCodes).where(and(
+    eq(mcpAuthorizationCodes.codeHash, input.codeHash),
+    eq(mcpAuthorizationCodes.userId, input.userId),
+    eq(mcpAuthorizationCodes.clientId, input.clientId),
+    eq(mcpAuthorizationCodes.redirectUri, input.redirectUri),
+    eq(mcpAuthorizationCodes.scope, input.scope),
+    eq(mcpAuthorizationCodes.resource, input.resource),
+    eq(mcpAuthorizationCodes.codeChallenge, input.codeChallenge),
+    isNull(mcpAuthorizationCodes.consumedAt),
+    gt(mcpAuthorizationCodes.expiresAt, new Date()),
+  )).limit(1);
+  return record;
+}
+
 export async function consumeMcpAuthorizationCode(codeHash: string, clientId: string, redirectUri?: string) {
   const db = await getDb();
   if (!db) return undefined;

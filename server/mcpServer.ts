@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID } from "crypto";
+import { createHash, createHmac, randomBytes, randomUUID } from "crypto";
 import type { Request, Response, NextFunction } from "express";
 import express from "express";
 import { SignJWT, jwtVerify } from "jose";
@@ -22,6 +22,7 @@ import {
   getMcpAuthorizationRequestById,
   getMcpClient,
   getOrCreateMcpGrant,
+  getUnconsumedMcpAuthorizationCode,
   hashMcpSecret,
   issueMcpAuthorizationCode,
   issueMcpRefreshToken,
@@ -200,10 +201,31 @@ function mcpUnauthorized(res: Response, req: Request) {
 }
 function renderConsent(request: NonNullable<Awaited<ReturnType<typeof getMcpAuthorizationRequest>>>, clientName: string, base: string, decisionToken: string, cspNonce: string) {
   const safe = (value: string) => value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Connect assistant · Continuary</title><style nonce="${safe(cspNonce)}">body{margin:0;min-height:100vh;background:#080F26;color:#FDF4E0;font-family:Archivo,ui-sans-serif,system-ui;display:grid;place-items:center;padding:24px;box-sizing:border-box}.card{width:min(100%,480px);border:1px solid #273A5B;border-radius:20px;background:#0D1730;box-shadow:0 24px 70px rgb(0 0 0 / .36);overflow:hidden}.head{padding:22px 24px 18px;border-bottom:1px solid #273A5B;display:flex;gap:12px;align-items:center}.mark{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:#D8921822;color:#EFA201;font-weight:700}.eyebrow{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#B8C2D3}.title{margin:3px 0 0;font-family:Georgia,serif;font-size:25px}.body{padding:24px}.body p{line-height:1.55;color:#DCE5F3}.detail{background:#101D3B;border:1px solid #273A5B;border-radius:12px;padding:14px;margin:18px 0}.detail b{color:#FDF4E0}.detail span{display:block;color:#B8C2D3;font-size:13px;word-break:break-word;margin-top:5px}.actions{display:grid;gap:10px;margin-top:22px}.allow,.deny{border-radius:11px;padding:12px 14px;font:600 14px Archivo,system-ui;cursor:pointer}.allow{border:0;background:#EFA201;color:#080F26}.deny{border:1px solid #273A5B;background:transparent;color:#DCE5F3}</style></head><body><main class="card"><header class="head"><div class="mark">C</div><div><div class="eyebrow">Connected assistant</div><h1 class="title">Connect to Resume Point</h1></div></header><div class="body"><p><b>${safe(clientName)}</b> wants permission to read and update your Resume Point in Continuary.</p><div class="detail"><b>It can access</b><span>Resume Point threads only: their status, one next action, dates, and whether they are parked.</span></div><p>It cannot access Focus Sessions, Capture, Today, Wren, billing, or anything else in Continuary. You can revoke this connection at any time in Settings.</p><form class="actions" method="post" action="${base}/oauth/authorize/approve"><input type="hidden" name="decision_token" value="${safe(decisionToken)}"><button class="allow" type="submit">Allow Resume Point access</button></form><form method="post" action="${base}/oauth/authorize/deny"><input type="hidden" name="decision_token" value="${safe(decisionToken)}"><button class="deny" type="submit">Cancel</button></form></div></main></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Connect assistant · Continuary</title><style nonce="${safe(cspNonce)}">body{margin:0;min-height:100vh;background:#080F26;color:#FDF4E0;font-family:Archivo,ui-sans-serif,system-ui;display:grid;place-items:center;padding:24px;box-sizing:border-box}.card{width:min(100%,480px);border:1px solid #273A5B;border-radius:20px;background:#0D1730;box-shadow:0 24px 70px rgb(0 0 0 / .36);overflow:hidden}.head{padding:22px 24px 18px;border-bottom:1px solid #273A5B;display:flex;gap:12px;align-items:center}.mark{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:#D8921822;color:#EFA201;font-weight:700}.eyebrow{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#B8C2D3}.title{margin:3px 0 0;font-family:Georgia,serif;font-size:25px}.body{padding:24px}.body p{line-height:1.55;color:#DCE5F3}.detail{background:#101D3B;border:1px solid #273A5B;border-radius:12px;padding:14px;margin:18px 0}.detail b{color:#FDF4E0}.detail span{display:block;color:#B8C2D3;font-size:13px;word-break:break-word;margin-top:5px}.actions{display:grid;gap:10px;margin-top:22px}.allow,.deny{border-radius:11px;padding:12px 14px;font:600 14px Archivo,system-ui;cursor:pointer}.allow{border:0;background:#EFA201;color:#080F26}.deny{border:1px solid #273A5B;background:transparent;color:#DCE5F3}</style></head><body><main class="card"><header class="head"><div class="mark">C</div><div><div class="eyebrow">Connected assistant</div><h1 class="title">Connect to Resume Point</h1></div></header><div class="body"><p><b>${safe(clientName)}</b> wants permission to read and update your Resume Point in Continuary.</p><div class="detail"><b>It can access</b><span>Resume Point threads only: their status, one next action, dates, and whether they are parked.</span></div><p>It cannot access Focus Sessions, Capture, Today, Wren, billing, or anything else in Continuary. You can revoke this connection at any time in Settings.</p><form class="actions" id="mcp-approve-form" method="post" action="${base}/oauth/authorize/approve"><input type="hidden" name="decision_token" value="${safe(decisionToken)}"><button class="allow" id="mcp-approve-button" type="submit">Allow Resume Point access</button></form><form method="post" action="${base}/oauth/authorize/deny"><input type="hidden" name="decision_token" value="${safe(decisionToken)}"><button class="deny" type="submit">Cancel</button></form></div></main><script nonce="${safe(cspNonce)}">(()=>{const form=document.getElementById("mcp-approve-form");const button=document.getElementById("mcp-approve-button");if(!form||!button)return;form.addEventListener("submit",()=>{button.setAttribute("disabled","");button.setAttribute("aria-disabled","true");button.textContent="Connecting…";},{once:true});})();</script></body></html>`;
 }
 function safeRedirectError(redirectUri: string, code: string, state?: string) {
   const url = new URL(redirectUri); url.searchParams.set("error", code); if (state) url.searchParams.set("state", state); return url.toString();
+}
+type McpAuthorizationRequest = NonNullable<Awaited<ReturnType<typeof getMcpAuthorizationRequestById>>>;
+function deriveMcpAuthorizationCode(request: McpAuthorizationRequest, userId: number) {
+  // The value is deterministic only for one high-entropy authorization request,
+  // and derives from the deployment-shared MCP secret. We persist its hash only.
+  return createHmac("sha256", `${mcpSigningSecret()}:continuary:mcp:authorization-code:v1`)
+    .update([request.id, userId, request.clientId, request.redirectUri, request.resource, request.codeChallenge].join("\u0000"))
+    .digest("base64url");
+}
+function approvedMcpRedirect(redirectUri: string, code: string, state?: string) {
+  const url = new URL(redirectUri); url.searchParams.set("code", code); if (state) url.searchParams.set("state", state); return url.toString();
+}
+async function redirectExistingMcpApproval(req: Request, res: Response, request: McpAuthorizationRequest, userId: number, audit: Record<string, string | number | null | undefined>) {
+  const code = deriveMcpAuthorizationCode(request, userId);
+  const existing = await getUnconsumedMcpAuthorizationCode({
+    codeHash: hashMcpSecret(code), userId, clientId: request.clientId,
+    redirectUri: request.redirectUri, scope: request.scope, resource: request.resource, codeChallenge: request.codeChallenge,
+  });
+  if (!existing) return false;
+  console.info("[MCP OAuth] Replaying approved redirect", JSON.stringify({ ...audit, authorizationCodeId: existing.id }));
+  return res.clearCookie(AUTH_REQUEST_COOKIE, getSessionCookieOptions(req)).redirect(302, approvedMcpRedirect(request.redirectUri, code, request.state ?? undefined));
 }
 async function requestUser(req: Request): Promise<AuthenticatedUser | null> { return sdk.authenticateRequest(req).catch(() => null); }
 
@@ -302,13 +324,21 @@ export function registerMcpServer(app: express.Express) {
     if (request.userId !== decision.userId) return rejectMcpConsent(res, "user_mismatch", { ...audit, requestUserId: request.userId });
     if (request.clientId !== decision.clientId) return rejectMcpConsent(res, "client_mismatch", { ...audit, requestClientId: request.clientId });
     if (request.resource !== decision.resource) return rejectMcpConsent(res, "resource_mismatch", { ...audit, requestResource: request.resource });
-    if (request.completedAt) return rejectMcpConsent(res, "already_consumed", audit);
+    if (request.completedAt) {
+      if (allowed && await redirectExistingMcpApproval(req, res, request, decision.userId, audit)) return;
+      return rejectMcpConsent(res, "already_consumed", audit);
+    }
     if (request.expiresAt <= new Date()) return rejectMcpConsent(res, "expired_time", audit);
     const claimed = await completeMcpAuthorizationRequest(request.id, decision.userId);
-    if (claimed !== "claimed") return rejectMcpConsent(res, claimed, audit);
+    if (claimed !== "claimed") {
+      if (allowed && claimed === "already_consumed" && await redirectExistingMcpApproval(req, res, request, decision.userId, audit)) return;
+      return rejectMcpConsent(res, claimed, audit);
+    }
     if (!allowed) return res.redirect(302, safeRedirectError(request.redirectUri, "access_denied", request.state ?? undefined));
-    const grant = await getOrCreateMcpGrant(decision.userId, request.clientId, request.scope, request.resource); const code = b64(32); await issueMcpAuthorizationCode({ codeHash: hashMcpSecret(code), userId: decision.userId, clientId: request.clientId, grantId: grant.id, redirectUri: request.redirectUri, scope: request.scope, resource: request.resource, codeChallenge: request.codeChallenge });
-    const url = new URL(request.redirectUri); url.searchParams.set("code", code); if (request.state) url.searchParams.set("state", request.state); return res.clearCookie(AUTH_REQUEST_COOKIE, getSessionCookieOptions(req)).redirect(302, url.toString());
+    const grant = await getOrCreateMcpGrant(decision.userId, request.clientId, request.scope, request.resource);
+    const code = deriveMcpAuthorizationCode(request, decision.userId);
+    await issueMcpAuthorizationCode({ codeHash: hashMcpSecret(code), userId: decision.userId, clientId: request.clientId, grantId: grant.id, redirectUri: request.redirectUri, scope: request.scope, resource: request.resource, codeChallenge: request.codeChallenge });
+    return res.clearCookie(AUTH_REQUEST_COOKIE, getSessionCookieOptions(req)).redirect(302, approvedMcpRedirect(request.redirectUri, code, request.state ?? undefined));
   };
   router.post("/oauth/authorize/approve", (req, res) => void decide(req, res, true));
   router.post("/oauth/authorize/deny", (req, res) => void decide(req, res, false));

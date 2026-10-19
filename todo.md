@@ -2664,3 +2664,10 @@
 - [x] Add durable, structured rejection diagnostics for invalid decision, not-found, user/client/resource mismatch, already-consumed, expiry, and claim contention without logging reusable credential material.
 - [x] Preserve one-time approval and PKCE security; a repeat approval reports “already approved” rather than the misleading expired message and never issues another authorization code.
 - [x] Validate with TypeScript and the full suite: 62 files / 600 tests.
+
+## MCP Native Consent Submit and Redirect Repair (Oct 18)
+- [x] Keep the consent screen to one native HTML POST—no JavaScript fetch path—and add a nonce-authorized submit listener that immediately disables Allow and changes its label to “Connecting…”.
+- [x] Add the matching per-request nonce to CSP `script-src`; inline scripts remain blocked in production.
+- [x] Derive one high-entropy authorization code deterministically from the signed deployment key and the specific request/PKCE binding; store only its hash.
+- [x] First approval returns `302` to the registered client `redirect_uri` with the PKCE-bound code and original state. A replay while the same code is unconsumed and valid returns the same `302`, not JSON or a second code.
+- [x] Validate TypeScript and the complete suite: 62 files / 601 tests. A real Claude browser-flow retest remains for the owner after this checkpoint is live.

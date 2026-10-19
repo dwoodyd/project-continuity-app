@@ -46,6 +46,20 @@ describe("Revision 11 MCP OAuth security contract", () => {
     expect(storeSource).toContain('return "expired_time";');
   });
 
+  it("uses one native approve form and redirects an approval replay to the same unconsumed PKCE code", () => {
+    const source = readFileSync(resolve(process.cwd(), "server/mcpServer.ts"), "utf8");
+    const consentSource = source.slice(source.indexOf("function renderConsent"), source.indexOf("function safeRedirectError"));
+    expect(consentSource).toContain('id="mcp-approve-form"');
+    expect(consentSource).toContain('method="post" action="${base}/oauth/authorize/approve"');
+    expect(consentSource).toContain('form.addEventListener("submit"');
+    expect(consentSource).toContain('button.setAttribute("disabled","")');
+    expect(consentSource).not.toContain("fetch(");
+    expect(source).toContain("getUnconsumedMcpAuthorizationCode");
+    expect(source).toContain("redirectExistingMcpApproval");
+    expect(source).toContain("deriveMcpAuthorizationCode(request, decision.userId)");
+    expect(source).toContain("approvedMcpRedirect(request.redirectUri, code, request.state ?? undefined)");
+  });
+
   it("uses a dedicated shared MCP signing secret and applies Helmet's nonce to consent styling", () => {
     const source = readFileSync(resolve(process.cwd(), "server/mcpServer.ts"), "utf8");
     const envSource = readFileSync(resolve(process.cwd(), "server/_core/env.ts"), "utf8");
