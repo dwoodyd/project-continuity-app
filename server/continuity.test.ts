@@ -27,6 +27,11 @@ vi.mock("./db", () => ({
   upsertDailyPlan: vi.fn().mockResolvedValue(1),
   updateDailyPlan: vi.fn().mockResolvedValue(undefined),
   moveDailyPlanTaskToDate: vi.fn().mockResolvedValue({ moved: true }),
+  addDurableTask: vi.fn().mockImplementation(async (input) => input.task),
+  mutateDurableTask: vi.fn().mockResolvedValue({ taskId: "test-task", payload: '{"id":"test-task","title":"Test task"}', status: "open" }),
+  saveDurableTaskProjection: vi.fn().mockImplementation(async (input) => ({ plan: {}, tasks: input.tasks })),
+  hydrateOpenTaskProjection: vi.fn().mockResolvedValue([]),
+  listTaskArchive: vi.fn().mockResolvedValue([]),
   getCheckIns: vi.fn().mockResolvedValue([]),
   getRecentCheckIns: vi.fn().mockResolvedValue([]),
   createCheckIn: vi.fn().mockResolvedValue(1),
@@ -268,7 +273,7 @@ describe("dailyPlan", () => {
       tasks: [{ id: "t1", title: "Write tests", energyLevel: "high", estimatedMinutes: 30 }],
     });
     // saveTomorrowPlan now upserts (creates plan if missing) so it always returns success:true
-    expect(result).toEqual({ success: true });
+    expect(result).toMatchObject({ success: true });
   });
 });
 

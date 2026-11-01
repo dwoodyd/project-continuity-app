@@ -35,6 +35,9 @@ import {
   getCheckInById,
   saveEveningClose,
   moveDailyPlanTaskToDate,
+  addDurableTask,
+  mutateDurableTask,
+  saveDurableTaskProjection,
 } from "../db";
 import { computeStats, generateIdentitySentence } from "./evidence";
 import { protectedProcedure, router } from "../_core/trpc";
@@ -457,6 +460,18 @@ Return JSON: { guidance: string, divergenceNote: string|null, criticalTasks: [{t
         clarityModeSuggestion: clarityModeSuggestion || undefined,
       });
 
+      // The plan JSON is a fast screen projection only. Save the same list to
+      // the task ledger before claiming the morning plan is held.
+      await saveDurableTaskProjection({
+        userId: ctx.user.id,
+        planDate: date,
+        scheduledDate: date,
+        projection: "today",
+        tasks: tasksWithIds,
+        eventType: "morning_plan_saved",
+        origin: "check_ins.submit_morning",
+      });
+
       const checkInId = await createCheckIn({
         userId: ctx.user.id,
         dailyPlanId: planId,
@@ -756,10 +771,28 @@ Return JSON: { alignmentStatus: "aligned"|"recovering"|"redirect", response: str
 
       const tasks = JSON.parse(plan.criticalTasks ?? "[]");
       const task = tasks.find((t: any) => t.id === input.taskId);
+      if (!task) return { success: false };
       const updated = tasks.map((t: any) =>
         t.id === input.taskId ? { ...t, done: true } : t
       );
-      await updateDailyPlan(plan.id, ctx.user.id, { criticalTasks: JSON.stringify(updated) });
+      const completed = await mutateDurableTask({
+        userId: ctx.user.id,
+        taskId: input.taskId,
+        eventType: "completed",
+        scheduledDate: date,
+        projection: "today",
+        origin: "check_ins.complete_task",
+      });
+      if (!completed) return { success: false };
+      const savedProjection = await saveDurableTaskProjection({
+        userId: ctx.user.id,
+        planDate: date,
+        scheduledDate: date,
+        projection: "today",
+        tasks: updated,
+        eventType: "projection_synced",
+        origin: "check_ins.complete_task",
+      });
 
       // Log to Evidence of Movement
       const label = input.taskTitle ?? task?.title ?? "Task";
@@ -773,9 +806,10 @@ Return JSON: { alignmentStatus: "aligned"|"recovering"|"redirect", response: str
         });
       }
 
-      const allDone = updated.every((t: any) => t.done);
-      const completedCount = updated.filter((t: any) => t.done).length;
-      return { success: true, allTasksDone: allDone, completedCount, totalCount: updated.length };
+      const persisted = savedProjection.tasks;
+      const allDone = persisted.every((t: any) => t.done);
+      const completedCount = persisted.filter((t: any) => t.done).length;
+      return { success: true, allTasksDone: allDone, completedCount, totalCount: persisted.length };
     }),
 
   addTask: protectedProcedure
@@ -795,29 +829,23 @@ Return JSON: { alignmentStatus: "aligned"|"recovering"|"redirect", response: str
       // An evening row with completedAt = null is a draft/reset — treat as open.
       const dayIsClosed = todayCheckIns.some((c) => c.type === "evening" && c.completedAt != null);
 
-      // Upsert plan so it always exists
-      let plan = await getDailyPlan(ctx.user.id, date);
-      if (!plan) {
-        await upsertDailyPlan({ userId: ctx.user.id, date, criticalTasks: "[]" });
-        plan = await getDailyPlan(ctx.user.id, date);
-      }
-      if (!plan) return { success: false };
-
       if (dayIsClosed) {
-        // After evening close → append to tomorrowTasks so it crosses the date boundary
-        const existing: Array<{ id: string; title: string }> =
-          plan.tomorrowTasks ? JSON.parse(plan.tomorrowTasks) : [];
         const newTask = {
           id: `user-tmrw-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
           title: input.title.trim(),
         };
-        const updated = [...existing, newTask];
-        await updateDailyPlan(plan.id, ctx.user.id, { tomorrowTasks: JSON.stringify(updated) });
-        return { success: true, task: { ...newTask, done: false, isUserAdded: true, routedTo: "tomorrow" as const } };
+        const task = await addDurableTask({
+          userId: ctx.user.id,
+          planDate: date,
+          scheduledDate: addDay(date, 1),
+          projection: "tomorrow",
+          task: newTask,
+          origin: "check_ins.add_task_after_close",
+        });
+        if (!task) throw new Error("Tomorrow task was not available after saving");
+        return { success: true, task: { ...task, done: false, isUserAdded: true, routedTo: "tomorrow" as const } };
       }
 
-      // During the day → append to criticalTasks as before
-      const tasks = JSON.parse(plan.criticalTasks ?? "[]");
       const newTask = {
         id: `user-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         title: input.title.trim(),
@@ -826,9 +854,16 @@ Return JSON: { alignmentStatus: "aligned"|"recovering"|"redirect", response: str
         estimatedMinutes: null,
         isUserAdded: true,
       };
-      tasks.push(newTask);
-      await updateDailyPlan(plan.id, ctx.user.id, { criticalTasks: JSON.stringify(tasks) });
-      return { success: true, task: newTask };
+      const task = await addDurableTask({
+        userId: ctx.user.id,
+        planDate: date,
+        scheduledDate: date,
+        projection: "today",
+        task: newTask,
+        origin: "check_ins.add_task",
+      });
+      if (!task) throw new Error("Task was not available after saving");
+      return { success: true, task };
     }),
 
   editTask: protectedProcedure
@@ -843,11 +878,28 @@ Return JSON: { alignmentStatus: "aligned"|"recovering"|"redirect", response: str
       if (!plan) return { success: false };
 
       const tasks = JSON.parse(plan.criticalTasks ?? "[]");
-      const updated = tasks.map((t: any) =>
-        t.id === input.taskId ? { ...t, title: input.title.trim() } : t
-      );
-      await updateDailyPlan(plan.id, ctx.user.id, { criticalTasks: JSON.stringify(updated) });
-      return { success: true };
+      if (!tasks.some((task: any) => task.id === input.taskId)) return { success: false };
+      const updated = tasks.map((task: any) => task.id === input.taskId ? { ...task, title: input.title.trim() } : task);
+      const edited = await mutateDurableTask({
+        userId: ctx.user.id,
+        taskId: input.taskId,
+        eventType: "edited",
+        title: input.title,
+        scheduledDate: date,
+        projection: "today",
+        origin: "check_ins.edit_task",
+      });
+      if (!edited) return { success: false };
+      const saved = await saveDurableTaskProjection({
+        userId: ctx.user.id,
+        planDate: date,
+        scheduledDate: date,
+        projection: "today",
+        tasks: updated,
+        eventType: "projection_synced",
+        origin: "check_ins.edit_task",
+      });
+      return { success: true, task: saved.tasks.find((task) => task.id === input.taskId) ?? null };
     }),
 
   removeTask: protectedProcedure
@@ -861,9 +913,28 @@ Return JSON: { alignmentStatus: "aligned"|"recovering"|"redirect", response: str
       if (!plan) return { success: false };
 
       const tasks = JSON.parse(plan.criticalTasks ?? "[]");
+      if (!tasks.some((task: any) => task.id === input.taskId)) return { success: false };
       const filtered = tasks.filter((t: any) => t.id !== input.taskId);
-      await updateDailyPlan(plan.id, ctx.user.id, { criticalTasks: JSON.stringify(filtered) });
-      return { success: true };
+      const archived = await mutateDurableTask({
+        userId: ctx.user.id,
+        taskId: input.taskId,
+        eventType: "archived",
+        scheduledDate: date,
+        projection: "today",
+        origin: "check_ins.remove_task",
+        metadata: { intentional: true, reason: "member_removed" },
+      });
+      if (!archived) return { success: false };
+      const saved = await saveDurableTaskProjection({
+        userId: ctx.user.id,
+        planDate: date,
+        scheduledDate: date,
+        projection: "today",
+        tasks: filtered,
+        eventType: "projection_synced",
+        origin: "check_ins.remove_task",
+      });
+      return { success: true, remaining: saved.tasks.length };
     }),
 
   pushTaskToTomorrow: protectedProcedure
@@ -897,11 +968,29 @@ Return JSON: { alignmentStatus: "aligned"|"recovering"|"redirect", response: str
       if (!plan) return { success: false };
 
       const tasks = JSON.parse(plan.criticalTasks ?? "[]");
+      if (!tasks.some((task: any) => task.id === input.taskId)) return { success: false };
       const updated = tasks.map((t: any) =>
         t.id === input.taskId ? { ...t, done: false } : t
       );
-      await updateDailyPlan(plan.id, ctx.user.id, { criticalTasks: JSON.stringify(updated) });
-      return { success: true };
+      const reopened = await mutateDurableTask({
+        userId: ctx.user.id,
+        taskId: input.taskId,
+        eventType: "reopened",
+        scheduledDate: date,
+        projection: "today",
+        origin: "check_ins.uncomplete_task",
+      });
+      if (!reopened) return { success: false };
+      const saved = await saveDurableTaskProjection({
+        userId: ctx.user.id,
+        planDate: date,
+        scheduledDate: date,
+        projection: "today",
+        tasks: updated,
+        eventType: "projection_synced",
+        origin: "check_ins.uncomplete_task",
+      });
+      return { success: true, task: saved.tasks.find((task) => task.id === input.taskId) ?? null };
     }),
 
   weeklyPresence: protectedProcedure

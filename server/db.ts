@@ -2,6 +2,7 @@ import { and, asc, desc, eq, gte, isNotNull, isNull, lt, lte, ne, or, sql } from
 import { TRPCError } from "@trpc/server";
 import { drizzle } from "drizzle-orm/mysql2";
 import { createBoundedDatabasePool } from "./_core/databasePool";
+import { addDay } from "./utils/dateUtils";
 import {
   CheckIn,
   DailyPlan,
@@ -115,6 +116,9 @@ import {
   mcpRefreshTokens,
   McpRefreshToken,
   InsertMcpRefreshToken,
+  memberTasks,
+  MemberTask,
+  taskEvents,
 } from "../drizzle/schema";
 
 // Query helpers intentionally do not expose a driver client. This leaves the
@@ -389,6 +393,381 @@ function parseDailyPlanTasks(raw: string | null): DailyPlanTask[] {
   }
 }
 
+// ─── Durable task ledger ─────────────────────────────────────────────────────
+// `daily_plans` is retained as the fast screen projection during the transition
+// away from JSON-only task storage. Every task command below writes both the
+// projection and a member-scoped task record plus immutable event in the same
+// transaction. A bad or stale whole-list projection can therefore never erase
+// an open task: hydration restores it from the durable record on the next read.
+export type DurableTaskPayload = DailyPlanTask & {
+  id: string;
+  title: string;
+  continuityOrder?: number;
+};
+type TaskProjection = "today" | "tomorrow";
+type TaskStatus = "open" | "completed" | "archived";
+
+function isDurableTaskPayload(value: unknown): value is DurableTaskPayload {
+  return Boolean(value)
+    && typeof value === "object"
+    && typeof (value as DurableTaskPayload).id === "string"
+    && typeof (value as DurableTaskPayload).title === "string";
+}
+
+function parseDurableTaskPayload(raw: string): DurableTaskPayload | null {
+  try {
+    const parsed = JSON.parse(raw);
+    return isDurableTaskPayload(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function taskStatusFromPayload(task: DurableTaskPayload): TaskStatus {
+  return task.done ? "completed" : "open";
+}
+
+function taskPayloadForStorage(task: DurableTaskPayload, order?: number): DurableTaskPayload {
+  return {
+    ...task,
+    id: task.id.trim(),
+    title: task.title.trim(),
+    ...(typeof order === "number" ? { continuityOrder: order } : {}),
+  };
+}
+
+async function writeTaskEvent(
+  tx: any,
+  input: {
+    userId: number;
+    taskId: string;
+    eventType: string;
+    fromDate?: string | null;
+    toDate?: string | null;
+    snapshot: DurableTaskPayload;
+    metadata?: Record<string, unknown>;
+  }
+) {
+  await tx.insert(taskEvents).values({
+    userId: input.userId,
+    taskId: input.taskId,
+    eventType: input.eventType,
+    fromDate: input.fromDate ?? null,
+    toDate: input.toDate ?? null,
+    snapshot: JSON.stringify(input.snapshot),
+    metadata: input.metadata ? JSON.stringify(input.metadata) : null,
+  });
+}
+
+async function upsertDurableTaskInTransaction(
+  tx: any,
+  input: {
+    userId: number;
+    task: DurableTaskPayload;
+    scheduledDate: string;
+    projection: TaskProjection;
+    eventType: string;
+    origin: string;
+    fromDate?: string | null;
+    metadata?: Record<string, unknown>;
+    // Projection writers must never revive a member's intentional archive or
+    // completion. Dedicated commands below are the only way to change those.
+    preserveTerminalState?: boolean;
+    forceStatus?: TaskStatus;
+  }
+): Promise<MemberTask> {
+  const task = taskPayloadForStorage(input.task);
+  if (!task.id || !task.title) throw new Error("A durable task needs an id and title");
+  const existing = (await tx.select().from(memberTasks)
+    .where(and(eq(memberTasks.userId, input.userId), eq(memberTasks.taskId, task.id)))
+    .limit(1))[0] as MemberTask | undefined;
+
+  const desiredStatus = input.forceStatus ?? taskStatusFromPayload(task);
+  const status: TaskStatus = input.preserveTerminalState && existing
+    && (existing.status === "archived" || existing.status === "completed")
+    ? existing.status
+    : desiredStatus;
+  const payload = status === "completed" ? { ...task, done: true } : task;
+  const payloadJson = JSON.stringify(payload);
+
+  if (existing) {
+    const unchanged = existing.title === payload.title
+      && existing.payload === payloadJson
+      && existing.status === status
+      && existing.scheduledDate === input.scheduledDate
+      && existing.projection === input.projection;
+    // A member-requested restoration is meaningful audit history even if the
+    // imported legacy snapshot already has the same present-day state.
+    if (unchanged && input.eventType !== "restored") return existing;
+    await tx.update(memberTasks).set({
+      title: payload.title,
+      payload: payloadJson,
+      status,
+      scheduledDate: input.scheduledDate,
+      projection: input.projection,
+      origin: input.origin,
+      version: existing.version + 1,
+      completedAt: status === "completed" ? new Date() : null,
+      archivedAt: status === "archived" ? new Date() : null,
+    }).where(and(eq(memberTasks.id, existing.id), eq(memberTasks.userId, input.userId)));
+  } else {
+    await tx.insert(memberTasks).values({
+      userId: input.userId,
+      taskId: task.id,
+      title: payload.title,
+      payload: payloadJson,
+      status,
+      scheduledDate: input.scheduledDate,
+      projection: input.projection,
+      origin: input.origin,
+      completedAt: status === "completed" ? new Date() : null,
+      archivedAt: status === "archived" ? new Date() : null,
+    });
+  }
+
+  const saved = (await tx.select().from(memberTasks)
+    .where(and(eq(memberTasks.userId, input.userId), eq(memberTasks.taskId, task.id)))
+    .limit(1))[0] as MemberTask | undefined;
+  if (!saved) throw new Error("Task was not available after saving");
+  await writeTaskEvent(tx, {
+    userId: input.userId,
+    taskId: task.id,
+    eventType: input.eventType,
+    fromDate: input.fromDate,
+    toDate: input.scheduledDate,
+    snapshot: payload,
+    metadata: { ...(input.metadata ?? {}), projection: input.projection, status },
+  });
+  return saved;
+}
+
+async function ensureDailyPlanInTransaction(tx: any, userId: number, date: string) {
+  let plan = (await tx.select().from(dailyPlans)
+    .where(and(eq(dailyPlans.userId, userId), eq(dailyPlans.date, date))).limit(1))[0];
+  if (!plan) {
+    await tx.insert(dailyPlans).values({ userId, date, criticalTasks: "[]" })
+      .onDuplicateKeyUpdate({ set: { date } });
+    plan = (await tx.select().from(dailyPlans)
+      .where(and(eq(dailyPlans.userId, userId), eq(dailyPlans.date, date))).limit(1))[0];
+  }
+  if (!plan) throw new Error("Daily plan was not available for a task write");
+  return plan;
+}
+
+/**
+ * Replaces a screen projection only after every task has been preserved in the
+ * ledger. Set archiveMissing only for an explicit member list edit, never for a
+ * generic JSON writer or a background reconstruction.
+ */
+export async function saveDurableTaskProjection(input: {
+  userId: number;
+  planDate: string;
+  scheduledDate: string;
+  projection: TaskProjection;
+  tasks: DurableTaskPayload[];
+  eventType: string;
+  origin: string;
+  archiveMissing?: boolean;
+  preserveTerminalState?: boolean;
+  metadata?: Record<string, unknown>;
+}): Promise<{ plan: DailyPlan; tasks: DurableTaskPayload[] }> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  return db.transaction(async (tx) => {
+    const plan = await ensureDailyPlanInTransaction(tx, input.userId, input.planDate);
+    const nextTasks = input.tasks.map((task, order) => taskPayloadForStorage(task, order));
+    const taskIds = new Set(nextTasks.map((task) => task.id));
+    for (const task of nextTasks) {
+      await upsertDurableTaskInTransaction(tx, {
+        userId: input.userId,
+        task,
+        scheduledDate: input.scheduledDate,
+        projection: input.projection,
+        eventType: input.eventType,
+        origin: input.origin,
+        metadata: input.metadata,
+        preserveTerminalState: input.preserveTerminalState ?? true,
+      });
+    }
+
+    if (input.archiveMissing) {
+      const active = await tx.select().from(memberTasks).where(and(
+        eq(memberTasks.userId, input.userId),
+        eq(memberTasks.scheduledDate, input.scheduledDate),
+        eq(memberTasks.projection, input.projection),
+        eq(memberTasks.status, "open"),
+      ));
+      for (const existing of active as MemberTask[]) {
+        if (taskIds.has(existing.taskId)) continue;
+        const payload = parseDurableTaskPayload(existing.payload);
+        if (!payload) continue;
+        await upsertDurableTaskInTransaction(tx, {
+          userId: input.userId,
+          task: payload,
+          scheduledDate: input.scheduledDate,
+          projection: input.projection,
+          eventType: "archived",
+          origin: input.origin,
+          fromDate: input.planDate,
+          metadata: { intentional: true, reason: "member_removed_from_list" },
+          forceStatus: "archived",
+        });
+      }
+    }
+
+    const field = input.projection === "today" ? "criticalTasks" : "tomorrowTasks";
+    await tx.update(dailyPlans).set({ [field]: JSON.stringify(nextTasks) })
+      .where(and(eq(dailyPlans.id, plan.id), eq(dailyPlans.userId, input.userId)));
+    const saved = (await tx.select().from(dailyPlans)
+      .where(and(eq(dailyPlans.id, plan.id), eq(dailyPlans.userId, input.userId))).limit(1))[0];
+    if (!saved || saved[field] !== JSON.stringify(nextTasks)) {
+      throw new Error("Task projection write could not be verified");
+    }
+    return { plan: saved, tasks: nextTasks };
+  });
+}
+
+export async function addDurableTask(input: {
+  userId: number;
+  planDate: string;
+  scheduledDate: string;
+  projection: TaskProjection;
+  task: DurableTaskPayload;
+  origin: string;
+  metadata?: Record<string, unknown>;
+}) {
+  const existingPlan = await getDailyPlan(input.userId, input.planDate);
+  const field = input.projection === "today" ? existingPlan?.criticalTasks : existingPlan?.tomorrowTasks;
+  const existingTasks = parseDailyPlanTasks(field ?? null).filter(isDurableTaskPayload);
+  if (!existingTasks.some((task) => task.id === input.task.id)) existingTasks.push(input.task);
+  const saved = await saveDurableTaskProjection({
+    ...input,
+    tasks: existingTasks,
+    eventType: "created",
+  });
+  return saved.tasks.find((task) => task.id === input.task.id);
+}
+
+/**
+ * Imports legacy daily-plan JSON once into the task ledger without altering the
+ * original snapshots. It is idempotent: re-running only reconciles a changed
+ * historical row, and preserves per-member isolation.
+ */
+export async function backfillDailyPlanTaskLedger(): Promise<{ plans: number; tasks: number; malformed: number }> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  const plans = await db.select().from(dailyPlans).orderBy(asc(dailyPlans.date), asc(dailyPlans.id));
+  let taskCount = 0;
+  let malformed = 0;
+  for (const plan of plans) {
+    for (const [projection, raw, scheduledDate] of [
+      ["today", plan.criticalTasks, plan.date],
+      ["tomorrow", plan.tomorrowTasks, addDay(plan.date)],
+    ] as const) {
+      if (!raw) continue;
+      let parsed: unknown;
+      try { parsed = JSON.parse(raw); } catch { malformed += 1; continue; }
+      if (!Array.isArray(parsed)) { malformed += 1; continue; }
+      const tasks = parsed.map((value, index) => {
+        if (!value || typeof value !== "object") return null;
+        const candidate = value as Record<string, unknown>;
+        const title = typeof candidate.title === "string" ? candidate.title : typeof candidate.text === "string" ? candidate.text : null;
+        const id = typeof candidate.id === "string" && candidate.id ? candidate.id : `legacy-${plan.id}-${projection}-${index}`;
+        return title ? { ...candidate, id, title, done: candidate.done === true } as DurableTaskPayload : null;
+      }).filter((task): task is DurableTaskPayload => Boolean(task));
+      if (!tasks.length) continue;
+      taskCount += tasks.length;
+      // Import the canonical records and events only. Historical JSON remains
+      // byte-for-byte untouched as evidence of what was originally saved.
+      await db.transaction(async (tx) => {
+        for (const task of tasks) {
+          await upsertDurableTaskInTransaction(tx, {
+            userId: plan.userId,
+            task,
+            scheduledDate,
+            projection,
+            eventType: "legacy_backfill",
+            origin: "daily_plan_legacy_backfill",
+            preserveTerminalState: false,
+            metadata: { dailyPlanId: plan.id, imported: true },
+          });
+        }
+      });
+    }
+  }
+  return { plans: plans.length, tasks: taskCount, malformed };
+}
+
+export async function mutateDurableTask(input: {
+  userId: number;
+  taskId: string;
+  eventType: "edited" | "completed" | "reopened" | "archived" | "moved" | "restored";
+  title?: string;
+  scheduledDate?: string;
+  projection?: TaskProjection;
+  planDate?: string;
+  origin: string;
+  metadata?: Record<string, unknown>;
+}): Promise<MemberTask | undefined> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+  return db.transaction(async (tx) => {
+    const existing = (await tx.select().from(memberTasks)
+      .where(and(eq(memberTasks.userId, input.userId), eq(memberTasks.taskId, input.taskId))).limit(1))[0] as MemberTask | undefined;
+    if (!existing) return undefined;
+    const payload = parseDurableTaskPayload(existing.payload);
+    if (!payload) throw new Error("Task payload could not be recovered");
+    const targetStatus: TaskStatus = input.eventType === "completed" ? "completed"
+      : input.eventType === "archived" ? "archived"
+        : "open";
+    const next = {
+      ...payload,
+      ...(input.title ? { title: input.title.trim() } : {}),
+      done: targetStatus === "completed",
+    };
+    const saved = await upsertDurableTaskInTransaction(tx, {
+      userId: input.userId,
+      task: next,
+      scheduledDate: input.scheduledDate ?? existing.scheduledDate,
+      projection: input.projection ?? existing.projection,
+      eventType: input.eventType,
+      origin: input.origin,
+      fromDate: existing.scheduledDate,
+      metadata: input.metadata,
+      forceStatus: targetStatus,
+    });
+    return saved;
+  });
+}
+
+export async function hydrateOpenTaskProjection(
+  userId: number,
+  date: string,
+  projection?: TaskProjection,
+): Promise<DurableTaskPayload[]> {
+  const db = await getDb();
+  if (!db) return [];
+  const open = await db.select().from(memberTasks).where(and(
+    eq(memberTasks.userId, userId),
+    eq(memberTasks.status, "open"),
+    lte(memberTasks.scheduledDate, date),
+  ));
+  return (open as MemberTask[])
+    .filter((task) => projection ? task.projection === projection : (task.projection === "today" || task.scheduledDate === date))
+    .map((task) => parseDurableTaskPayload(task.payload))
+    .filter((task): task is DurableTaskPayload => Boolean(task))
+    .sort((a, b) => (a.continuityOrder ?? 0) - (b.continuityOrder ?? 0));
+}
+
+export async function listTaskArchive(userId: number, limit = 100): Promise<MemberTask[]> {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(memberTasks).where(and(
+    eq(memberTasks.userId, userId),
+    or(eq(memberTasks.status, "archived"), eq(memberTasks.status, "completed")),
+  )).orderBy(desc(memberTasks.updatedAt)).limit(limit) as Promise<MemberTask[]>;
+}
+
 /**
  * Moves one member-authored task in a single transaction. The destination is
  * written and verified before its source snapshot is changed, so a failed move
@@ -439,6 +818,21 @@ export async function moveDailyPlanTaskToDate(input: {
     };
     const taskAlreadyThere = destinationTasks.some((item) => item.id === input.taskId);
     const nextDestinationTasks = taskAlreadyThere ? destinationTasks : [...destinationTasks, movedTask];
+
+    if (!isDurableTaskPayload(movedTask)) throw new Error("Moved task was missing its durable identity");
+    // Write the canonical destination and journal entry before removing the
+    // source projection. The surrounding transaction rolls all three writes
+    // back together if destination verification cannot complete.
+    await upsertDurableTaskInTransaction(tx, {
+      userId: input.userId,
+      task: movedTask,
+      scheduledDate: input.toDate,
+      projection: "today",
+      eventType: "moved",
+      origin: "check_ins.push_task_to_tomorrow",
+      fromDate: input.fromDate,
+      metadata: { destinationVerifiedFirst: true },
+    });
 
     await tx.update(dailyPlans)
       .set({ criticalTasks: JSON.stringify(nextDestinationTasks) })
@@ -524,6 +918,47 @@ export async function saveEveningClose(input: {
         tomorrowTasks: input.tomorrowTasks,
       });
       dailyPlanId = Number((result[0] as { insertId?: number }).insertId);
+    }
+
+    // An evening handoff is member-authored work, not temporary UI state. Save
+    // canonical task records before the close can be reported as held. Removing
+    // an item from this explicit list archives it for the member; it is never
+    // hard-deleted or silently restored later.
+    const plannedTasks = parseDailyPlanTasks(input.tomorrowTasks).filter(isDurableTaskPayload);
+    const scheduledDate = addDay(input.date, 1);
+    const plannedIds = new Set(plannedTasks.map((task) => task.id));
+    for (const task of plannedTasks) {
+      await upsertDurableTaskInTransaction(tx, {
+        userId: input.userId,
+        task,
+        scheduledDate,
+        projection: "tomorrow",
+        eventType: "evening_handoff_saved",
+        origin: "check_ins.save_evening_close",
+        preserveTerminalState: true,
+      });
+    }
+    const existingHandoffTasks = await tx.select().from(memberTasks).where(and(
+      eq(memberTasks.userId, input.userId),
+      eq(memberTasks.scheduledDate, scheduledDate),
+      eq(memberTasks.projection, "tomorrow"),
+      eq(memberTasks.status, "open"),
+    ));
+    for (const existingTask of existingHandoffTasks as MemberTask[]) {
+      if (plannedIds.has(existingTask.taskId)) continue;
+      const payload = parseDurableTaskPayload(existingTask.payload);
+      if (!payload) continue;
+      await upsertDurableTaskInTransaction(tx, {
+        userId: input.userId,
+        task: payload,
+        scheduledDate,
+        projection: "tomorrow",
+        eventType: "archived",
+        origin: "check_ins.save_evening_close",
+        fromDate: input.date,
+        metadata: { intentional: true, reason: "member_edited_evening_handoff" },
+        forceStatus: "archived",
+      });
     }
 
     const existingRows = await tx.select().from(checkIns)
@@ -1179,6 +1614,8 @@ export async function deleteAllUserData(userId: number): Promise<void> {
 
   // Leaf tables first (no FK children)
   await db.delete(notificationLog).where(eq(notificationLog.userId, userId));
+  await db.delete(taskEvents).where(eq(taskEvents.userId, userId));
+  await db.delete(memberTasks).where(eq(memberTasks.userId, userId));
   await db.delete(pushSubscriptions).where(eq(pushSubscriptions.userId, userId));
   await db.delete(frictionLogs).where(eq(frictionLogs.userId, userId));
   await db.delete(patternInsights).where(eq(patternInsights.userId, userId));

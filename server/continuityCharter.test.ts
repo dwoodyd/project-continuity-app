@@ -24,12 +24,37 @@ describe("app-wide continuity charter", () => {
     expect(db).toContain("onDuplicateKeyUpdate");
   });
 
+  it("keeps a canonical task record and immutable event trail outside replaceable plan JSON", () => {
+    const schema = source("drizzle/schema.ts");
+    const db = source("server/db.ts");
+
+    expect(schema).toContain('export const memberTasks = mysqlTable("member_tasks"');
+    expect(schema).toContain('uniqueIndex("member_tasks_user_task_unique").on(table.userId, table.taskId)');
+    expect(schema).toContain('export const taskEvents = mysqlTable("task_events"');
+    expect(db).toContain("async function writeTaskEvent");
+    expect(db).toContain("export async function saveDurableTaskProjection");
+    expect(db).toContain("export async function hydrateOpenTaskProjection");
+  });
+
+  it("archives an intentional task removal and gives the member a restore surface", () => {
+    const checkIns = source("server/routers/checkIns.ts");
+    const taskArchive = source("client/src/pages/TaskArchivePage.tsx");
+    const app = source("client/src/App.tsx");
+
+    const removeTask = checkIns.slice(checkIns.indexOf("removeTask: protectedProcedure"), checkIns.indexOf("pushTaskToTomorrow: protectedProcedure"));
+    expect(removeTask).toContain('eventType: "archived"');
+    expect(removeTask).toContain('reason: "member_removed"');
+    expect(taskArchive).toContain("restoreArchivedTask");
+    expect(app).toContain('path="/tasks/archive"');
+  });
+
   it("moves a task in a transaction and writes the destination before removing the source", () => {
     const db = source("server/db.ts");
     const block = db.slice(db.indexOf("export async function moveDailyPlanTaskToDate"), db.indexOf("// ─── Check-Ins"));
 
     expect(block).toContain("return db.transaction");
     expect(block.indexOf("destination.id")).toBeLessThan(block.indexOf("source.id"));
+    expect(block).toContain('eventType: "moved"');
   });
 
   it("does not age-delete member-owned pattern insights", () => {

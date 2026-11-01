@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { protectedProcedure, router } from "../_core/trpc";
-import { resolveDate } from "../utils/dateUtils";
+import { addDay, resolveDate } from "../utils/dateUtils";
 import {
   getScratchNotes,
   createScratchNote,
@@ -9,8 +9,7 @@ import {
   togglePinScratchNote,
   setColourScratchNote,
   createSourceItem,
-  getDailyPlan,
-  updateDailyPlan,
+  addDurableTask,
 } from "../db";
 
 export const scratchPadRouter = router({
@@ -97,14 +96,18 @@ export const scratchPadRouter = router({
     }))
     .mutation(async ({ ctx, input }) => {
       const dateStr = resolveDate(input.localDate);
-      const plan = await getDailyPlan(ctx.user.id, dateStr);
-      const existing: Array<{ id: string; text: string; energy?: string; estimatedMinutes?: number }> =
-        plan?.tomorrowTasks ? JSON.parse(plan.tomorrowTasks) : [];
-      const newTask = { id: `scratch-${Date.now()}`, text: input.content.slice(0, 200) };
-      const updated = [...existing, newTask];
-      if (plan) {
-        await updateDailyPlan(plan.id, ctx.user.id, { tomorrowTasks: JSON.stringify(updated) });
-      }
-      return { success: true, taskCount: updated.length };
+      const title = input.content.trim().slice(0, 200);
+      if (!title) return { success: false, taskCount: 0 };
+      const task = await addDurableTask({
+        userId: ctx.user.id,
+        planDate: dateStr,
+        scheduledDate: addDay(dateStr, 1),
+        projection: "tomorrow",
+        task: { id: `scratch-${Date.now()}`, title },
+        origin: "scratch_pad.add_to_tomorrow",
+        metadata: { source: "scratch_pad" },
+      });
+      if (!task) throw new Error("Scratch task was not available after saving");
+      return { success: true, taskCount: 1, task };
     }),
 });

@@ -61,6 +61,7 @@ const SortResultPage      = lazy(() => import("./pages/SortResultPage"));
 const OpenLoopsPage       = lazy(() => import("./pages/OpenLoopsPage"));
 const CaptureHistoryPage  = lazy(() => import("./pages/CaptureHistoryPage"));
 const CheckInHistoryPage  = lazy(() => import("./pages/CheckInHistoryPage"));
+const TaskArchivePage     = lazy(() => import("./pages/TaskArchivePage"));
 const WhatWrenRemembersPage = lazy(() => import("./pages/WhatWrenRemembersPage"));
 const WaitlistPage        = lazy(() => import("./pages/WaitlistPage"));
 const BookStartPage       = lazy(() => import("./pages/BookStartPage"));
@@ -149,6 +150,7 @@ function Router({ onPreviewIntro }: { onPreviewIntro: () => void }) {
               <Route path="/reading-bridge" component={ReadingBridgePage} />
               <Route path="/check-ins/:id" component={CheckInHistoryPage} />
               <Route path="/check-ins" component={CheckInHistoryPage} />
+              <Route path="/tasks/archive" component={TaskArchivePage} />
               <Route path="/capture/history" component={CaptureHistoryPage} />
               <Route path="/capture/:id/sort" component={SortResultPage} />
               <Route path="/capture" component={CapturePage} />

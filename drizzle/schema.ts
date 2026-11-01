@@ -497,6 +497,52 @@ export const dailyPlans = mysqlTable("daily_plans", {
 export type DailyPlan = typeof dailyPlans.$inferSelect;
 export type InsertDailyPlan = typeof dailyPlans.$inferInsert;
 
+// ─── Durable Member Tasks ────────────────────────────────────────────────────
+// Daily-plan JSON remains a deliberately lightweight screen projection, but it
+// must never be the only copy of a member's work. These records preserve the
+// current state independently, and task_events preserves every intentional
+// state transition. A task is archived instead of destroyed; account deletion
+// is the only hard-delete lifecycle.
+export const memberTasks = mysqlTable("member_tasks", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().references(() => users.id),
+  taskId: varchar("taskId", { length: 120 }).notNull(),
+  title: varchar("title", { length: 500 }).notNull(),
+  payload: text("payload").notNull(), // full task shape retained for projection recovery
+  status: mysqlEnum("status", ["open", "completed", "archived"]).notNull().default("open"),
+  scheduledDate: varchar("scheduledDate", { length: 10 }).notNull(),
+  projection: mysqlEnum("projection", ["today", "tomorrow"]).notNull().default("today"),
+  origin: varchar("origin", { length: 80 }).notNull().default("app"),
+  version: int("version").notNull().default(1),
+  completedAt: timestamp("completedAt"),
+  archivedAt: timestamp("archivedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, (table) => [
+  uniqueIndex("member_tasks_user_task_unique").on(table.userId, table.taskId),
+  index("member_tasks_user_status_date_idx").on(table.userId, table.status, table.scheduledDate),
+  index("member_tasks_user_projection_date_idx").on(table.userId, table.projection, table.scheduledDate),
+]);
+export type MemberTask = typeof memberTasks.$inferSelect;
+export type InsertMemberTask = typeof memberTasks.$inferInsert;
+
+export const taskEvents = mysqlTable("task_events", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().references(() => users.id),
+  taskId: varchar("taskId", { length: 120 }).notNull(),
+  eventType: varchar("eventType", { length: 80 }).notNull(),
+  fromDate: varchar("fromDate", { length: 10 }),
+  toDate: varchar("toDate", { length: 10 }),
+  snapshot: text("snapshot").notNull(),
+  metadata: text("metadata"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, (table) => [
+  index("task_events_user_created_idx").on(table.userId, table.createdAt),
+  index("task_events_user_task_created_idx").on(table.userId, table.taskId, table.createdAt),
+]);
+export type TaskEvent = typeof taskEvents.$inferSelect;
+export type InsertTaskEvent = typeof taskEvents.$inferInsert;
+
 // ─── Check-Ins ────────────────────────────────────────────────────────────────
 export const checkIns = mysqlTable("check_ins", {
   id: int("id").autoincrement().primaryKey(),

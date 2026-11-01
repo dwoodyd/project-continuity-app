@@ -2700,3 +2700,11 @@
 - [x] Make Scratch Pad → Vault copy-based; the original note remains until the member explicitly removes it.
 - [x] Make old captures reachable through cursor-paginated Capture Archive history and add visible archived filters for Projects and Knowledge Vault.
 - [x] Add app-wide continuity charter regressions plus task, capture, and check-in coverage. TypeScript and the full suite pass: 64 files / 612 tests.
+
+## Durable Task Ledger and Member-Requested Restoration (Nov 1)
+- [x] Restore the two specifically member-approved October tasks to the founder's Nov 1 plan without overwriting the existing recovered task: “Set up Continuary X tonight” and “Update all resume points and handle a few to clear it out.” Preserve original October plan rows and record explicit restoration metadata.
+- [x] Add and apply additive migration `0060_slippery_randall_flagg.sql`: `member_tasks` is now a member-scoped canonical task registry and `task_events` is an append-only task-state journal, both with query indexes and account-deletion cleanup only at the explicit account-erasure boundary.
+- [x] Backfill 49 existing daily-plan task snapshots (192 task placements; no malformed payloads) into the ledger without rewriting historical plan JSON. The two manual founder restorations each have their own durable `restored` event.
+- [x] Route Today recovery, reorder/list projection, add/edit/complete/uncomplete/remove, atomic push-to-tomorrow, morning plans, evening handoffs, Tomorrow planning, Scratch → Tomorrow, and Ideas → Today through task-ledger-backed persistence. Scratch no longer returns success without a plan or creates invisible `text` rather than `title` tasks.
+- [x] Keep completion and explicit member removal intentional: removed tasks are archived, completed tasks retained, neither automatically reappears, and `/tasks/archive` gives each member a visible, member-controlled Restore action.
+- [x] Add task-ledger regression coverage plus all existing continuity contracts. TypeScript passes; full suite passes: 65 files / 620 tests.

@@ -54,7 +54,7 @@ export function TomorrowPlanSection({ onChange, initialTasks = [], autoSave = fa
     (updated: TomorrowTask[]) => {
       if (autoSave) {
         setSaving(true);
-        saveMutation.mutate({ tasks: updated, ...(date ? { date } : {}) });
+        saveMutation.mutate({ tasks: updated, ...(date ? { localDate: date } : {}) });
       }
       onChange?.(updated);
     },
