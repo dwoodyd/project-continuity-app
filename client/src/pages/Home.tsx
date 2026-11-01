@@ -1708,7 +1708,16 @@ export default function Home() {
     }),
   });
   const pushToTomorrowMutation = trpc.checkIns.pushTaskToTomorrow.useMutation({
-    onSuccess: () => { refetchPlan(); notify.saved("Moved to tomorrow.", { description: "It'll be there when you're ready." }); },
+    onSuccess: (result, variables) => {
+      if (!result.success) {
+        notify.error("That move didn't save — tap to retry.", {
+          action: { label: "Tap to retry", onClick: () => pushToTomorrowMutation.mutate(variables) },
+        });
+        return;
+      }
+      refetchPlan();
+      notify.saved("Moved to tomorrow.", { description: "It'll be there when you're ready." });
+    },
     onError: (_error, variables) => notify.error("That move didn't save — tap to retry.", {
       action: { label: "Tap to retry", onClick: () => pushToTomorrowMutation.mutate(variables) },
     }),

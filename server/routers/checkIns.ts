@@ -34,6 +34,7 @@ import {
   getHeatmapData,
   getCheckInById,
   saveEveningClose,
+  moveDailyPlanTaskToDate,
 } from "../db";
 import { computeStats, generateIdentitySentence } from "./evidence";
 import { protectedProcedure, router } from "../_core/trpc";
@@ -872,35 +873,17 @@ Return JSON: { alignmentStatus: "aligned"|"recovering"|"redirect", response: str
     }))
     .mutation(async ({ ctx, input }) => {
       const date = resolveDate(input.localDate);
-      const plan = await getDailyPlan(ctx.user.id, date);
-      if (!plan) return { success: false };
-
-      const tasks = JSON.parse(plan.criticalTasks ?? "[]");
-      const task = tasks.find((t: any) => t.id === input.taskId);
-      if (!task) return { success: false };
-
-      // Remove from today
-      const todayFiltered = tasks.filter((t: any) => t.id !== input.taskId);
-      await updateDailyPlan(plan.id, ctx.user.id, { criticalTasks: JSON.stringify(todayFiltered) });
-
-      // Compute tomorrow's date
-      
-      
       const tomorrowStr = addDay(date, 1);
+      const outcome = await moveDailyPlanTaskToDate({
+        userId: ctx.user.id,
+        fromDate: date,
+        toDate: tomorrowStr,
+        taskId: input.taskId,
+      });
 
-      // Upsert tomorrow's plan and append task
-      let tomorrowPlan = await getDailyPlan(ctx.user.id, tomorrowStr);
-      if (!tomorrowPlan) {
-        await upsertDailyPlan({ userId: ctx.user.id, date: tomorrowStr, criticalTasks: "[]" });
-        tomorrowPlan = await getDailyPlan(ctx.user.id, tomorrowStr);
-      }
-      if (tomorrowPlan) {
-        const tomorrowTasks = JSON.parse(tomorrowPlan.criticalTasks ?? "[]");
-        tomorrowTasks.push({ ...task, done: false, carryoverCount: (task.carryoverCount ?? 0) + 1 });
-        await updateDailyPlan(tomorrowPlan.id, ctx.user.id, { criticalTasks: JSON.stringify(tomorrowTasks) });
-      }
-
-      return { success: true };
+      // A move is never reported as successful unless the transaction preserved
+      // the task in tomorrow's authoritative snapshot.
+      return { success: outcome.moved, reason: outcome.reason };
     }),
 
   uncompleteTask: protectedProcedure

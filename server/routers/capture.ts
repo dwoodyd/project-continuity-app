@@ -17,7 +17,7 @@ import {
   openLoops,
   focusSessions,
 } from "../../drizzle/schema";
-import { eq, and, isNull, desc, sql, gte } from "drizzle-orm";
+import { eq, and, isNull, desc, sql, gte, lt, or } from "drizzle-orm";
 import { renderSortPrompt, parseSortResponse } from "../captureSort";
 
 function nowMs() {
@@ -110,9 +110,16 @@ export const captureRouter = router({
       return { capture, atoms };
     }),
 
-  /** List recent captures (max 20). */
+  /**
+   * List member captures by cursor. Capture history is deliberately paged rather
+   * than capped to an arbitrary recent window, so older unsorted thoughts remain
+   * reachable without loading an unbounded response.
+   */
   recent: protectedProcedure
-    .input(z.object({ limit: z.number().int().min(1).max(20).default(20) }))
+    .input(z.object({
+      limit: z.number().int().min(1).max(50).default(20),
+      cursor: z.object({ createdAt: z.number().int().positive(), id: z.number().int().positive() }).optional(),
+    }))
     .query(async ({ ctx, input }) => {
       const db = await getDb();
       if (!db) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
@@ -121,11 +128,28 @@ export const captureRouter = router({
         .select()
         .from(captures)
         .where(
-          and(eq(captures.userId, ctx.user.id), isNull(captures.deletedAt))
+          and(
+            eq(captures.userId, ctx.user.id),
+            isNull(captures.deletedAt),
+            input.cursor
+              ? or(
+                  lt(captures.createdAt, input.cursor.createdAt),
+                  and(eq(captures.createdAt, input.cursor.createdAt), lt(captures.id, input.cursor.id)),
+                )
+              : undefined,
+          )
         )
         .orderBy(desc(captures.createdAt))
-        .limit(input.limit);
-      return { captures: rows };
+        .limit(input.limit + 1);
+      const hasMore = rows.length > input.limit;
+      const page = hasMore ? rows.slice(0, input.limit) : rows;
+      const last = page[page.length - 1];
+      return {
+        captures: page,
+        nextCursor: hasMore && last
+          ? { createdAt: last.createdAt, id: last.id }
+          : null,
+      };
     }),
 
   /** Soft-delete a capture and remove its atoms. */

@@ -26,6 +26,7 @@ vi.mock("./db", () => ({
   getPriorDailyPlans: vi.fn().mockResolvedValue([]),
   upsertDailyPlan: vi.fn().mockResolvedValue(1),
   updateDailyPlan: vi.fn().mockResolvedValue(undefined),
+  moveDailyPlanTaskToDate: vi.fn().mockResolvedValue({ moved: true }),
   getCheckIns: vi.fn().mockResolvedValue([]),
   getRecentCheckIns: vi.fn().mockResolvedValue([]),
   createCheckIn: vi.fn().mockResolvedValue(1),
@@ -43,9 +44,7 @@ vi.mock("./db", () => ({
   updateScratchNote: vi.fn().mockResolvedValue(undefined),
   togglePinScratchNote: vi.fn().mockResolvedValue(undefined),
   deleteScratchNote: vi.fn().mockResolvedValue(undefined),
-  createSourceItem: vi.fn().mockResolvedValue(55),
   setColourScratchNote: vi.fn().mockResolvedValue(undefined),
-  getDailyPlan: vi.fn().mockResolvedValue(null),
   createWaitlistRequest: vi.fn().mockResolvedValue(1),
   getWaitlistRequests: vi.fn().mockResolvedValue([]),
 }));
@@ -227,6 +226,7 @@ describe("scratchPad", () => {
     const caller = appRouter.createCaller(makeCtx());
     const result = await caller.scratchPad.sendToVault({ id: 1, content: "Test note content" });
     expect(typeof result.vaultId).toBe("number");
+    expect(result.sourcePreserved).toBe(true);
   });
 
   it("shareToVault returns a vaultId without deleting note", async () => {

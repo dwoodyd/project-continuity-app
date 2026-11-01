@@ -170,7 +170,7 @@ function NoteCard({
             <Share2 className="w-3.5 h-3.5" />
           </button>
           <button onClick={e => { e.stopPropagation(); onSendToVault(note.id, note.content); }}
-            className="p-1.5 rounded-lg text-muted-foreground/40 hover:text-amber-500 hover:bg-amber-500/10 transition-all" title="Send to Vault (removes note)">
+            className="p-1.5 rounded-lg text-muted-foreground/40 hover:text-amber-500 hover:bg-amber-500/10 transition-all" title="Copy to Vault (keeps note)">
             <BookOpen className="w-3.5 h-3.5" />
           </button>
           <button onClick={e => { e.stopPropagation(); onDelete(note.id); }}
@@ -345,14 +345,8 @@ export default function ScratchPadPage() {
   });
 
   const sendToVault = trpc.scratchPad.sendToVault.useMutation({
-    onMutate: async (input) => {
-      await utils.scratchPad.list.cancel();
-      const prev = utils.scratchPad.list.getData();
-      utils.scratchPad.list.setData(undefined, (old = []) => old.filter(n => n.id !== input.id));
-      return { prev };
-    },
-    onSuccess: () => notify.saved("Sent to Vault", { description: "Note removed from pad. Find it in Vault → Inbox." }),
-    onError: (_e, _v, ctx) => { if (ctx?.prev) utils.scratchPad.list.setData(undefined, ctx.prev); notify.error("Could not send to Vault."); },
+    onSuccess: () => notify.saved("Copied to Vault", { description: "A copy was added to Vault → Inbox. Your original stays in Scratch Pad." }),
+    onError: () => notify.error("Could not copy to Vault."),
     onSettled: () => utils.scratchPad.list.invalidate(),
   });
 

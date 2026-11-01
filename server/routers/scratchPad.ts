@@ -59,8 +59,10 @@ export const scratchPadRouter = router({
         state: "inbox",
         tags: JSON.stringify(["scratch"]),
       });
-      await deleteScratchNote(input.id, ctx.user.id);
-      return { vaultId };
+      // “Send” is a transfer of attention, not permission to silently erase the
+      // member's original note. Keep the Scratch Pad copy until they explicitly
+      // remove it themselves.
+      return { vaultId, sourcePreserved: true };
     }),
 
   shareToVault: protectedProcedure

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { drizzle } from "drizzle-orm/mysql2";
 import { createBoundedDatabasePool } from "./_core/databasePool";
@@ -333,29 +333,36 @@ export async function getRecentDailyPlans(userId: number, limit = 7): Promise<Da
 }
 
 /**
- * Returns the member's plan snapshots before a given local day. This is used to
- * restore unfinished member-authored work after an absence; plans are immutable
- * source snapshots and the caller decides which current task state wins.
+ * Returns the latest prior plan that explicitly records a task-list decision.
+ * This is indexed by member/date and deliberately has no rolling history window:
+ * the single latest explicit snapshot, even after a long absence, defines the
+ * member's durable unfinished-work thread.
  */
-export async function getPriorDailyPlans(userId: number, beforeDate: string, limit = 90): Promise<DailyPlan[]> {
+export async function getPriorDailyPlans(userId: number, beforeDate: string): Promise<DailyPlan[]> {
   const db = await getDb();
   if (!db) return [];
   return db.select().from(dailyPlans)
-    .where(and(eq(dailyPlans.userId, userId), lt(dailyPlans.date, beforeDate)))
+    .where(and(
+      eq(dailyPlans.userId, userId),
+      lt(dailyPlans.date, beforeDate),
+      or(isNotNull(dailyPlans.criticalTasks), isNotNull(dailyPlans.tomorrowTasks)),
+    ))
     .orderBy(desc(dailyPlans.date))
-    .limit(limit);
+    .limit(1);
 }
 
 export async function upsertDailyPlan(plan: InsertDailyPlan): Promise<number> {
   const db = await getDb();
   if (!db) throw new Error("Database not available");
-  const existing = await getDailyPlan(plan.userId, plan.date!);
-  if (existing) {
-    await db.update(dailyPlans).set(plan).where(eq(dailyPlans.id, existing.id));
-    return existing.id;
-  }
-  const result = await db.insert(dailyPlans).values(plan);
-  return (result[0] as any).insertId;
+
+  // The unique (userId, date) key makes concurrent Today requests converge on a
+  // single authoritative plan instead of leaving one task snapshot hidden.
+  await db.insert(dailyPlans).values(plan).onDuplicateKeyUpdate({
+    set: plan,
+  });
+  const saved = await getDailyPlan(plan.userId, plan.date!);
+  if (!saved) throw new Error("Daily plan was not available after saving");
+  return saved.id;
 }
 
 export async function updateDailyPlan(id: number, userId: number, updates: Partial<InsertDailyPlan>): Promise<void> {
@@ -363,6 +370,85 @@ export async function updateDailyPlan(id: number, userId: number, updates: Parti
   if (!db) return;
   await db.update(dailyPlans).set(updates)
     .where(and(eq(dailyPlans.id, id), eq(dailyPlans.userId, userId)));
+}
+
+type DailyPlanTask = {
+  id?: string;
+  title?: string;
+  done?: boolean;
+  carryoverCount?: number;
+  [key: string]: unknown;
+};
+
+function parseDailyPlanTasks(raw: string | null): DailyPlanTask[] {
+  try {
+    const parsed = JSON.parse(raw ?? "[]");
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Moves one member-authored task in a single transaction. The destination is
+ * written and verified before its source snapshot is changed, so a failed move
+ * cannot silently drop the task between local days.
+ */
+export async function moveDailyPlanTaskToDate(input: {
+  userId: number;
+  fromDate: string;
+  toDate: string;
+  taskId: string;
+}): Promise<{ moved: boolean; reason?: "source_missing" | "task_missing" }> {
+  const db = await getDb();
+  if (!db) throw new Error("Database not available");
+
+  return db.transaction(async (tx) => {
+    const sourceRows = await tx.select().from(dailyPlans)
+      .where(and(eq(dailyPlans.userId, input.userId), eq(dailyPlans.date, input.fromDate)))
+      .limit(1);
+    const source = sourceRows[0];
+    if (!source) return { moved: false, reason: "source_missing" as const };
+
+    const sourceTasks = parseDailyPlanTasks(source.criticalTasks);
+    const task = sourceTasks.find((item) => item.id === input.taskId);
+    if (!task) return { moved: false, reason: "task_missing" as const };
+
+    let destinationRows = await tx.select().from(dailyPlans)
+      .where(and(eq(dailyPlans.userId, input.userId), eq(dailyPlans.date, input.toDate)))
+      .limit(1);
+    let destination = destinationRows[0];
+    if (!destination) {
+      await tx.insert(dailyPlans).values({
+        userId: input.userId,
+        date: input.toDate,
+        criticalTasks: "[]",
+      }).onDuplicateKeyUpdate({ set: { date: input.toDate } });
+      destinationRows = await tx.select().from(dailyPlans)
+        .where(and(eq(dailyPlans.userId, input.userId), eq(dailyPlans.date, input.toDate)))
+        .limit(1);
+      destination = destinationRows[0];
+    }
+    if (!destination) throw new Error("Destination daily plan was not available");
+
+    const destinationTasks = parseDailyPlanTasks(destination.criticalTasks);
+    const movedTask = {
+      ...task,
+      done: false,
+      carryoverCount: (typeof task.carryoverCount === "number" ? task.carryoverCount : 0) + 1,
+    };
+    const taskAlreadyThere = destinationTasks.some((item) => item.id === input.taskId);
+    const nextDestinationTasks = taskAlreadyThere ? destinationTasks : [...destinationTasks, movedTask];
+
+    await tx.update(dailyPlans)
+      .set({ criticalTasks: JSON.stringify(nextDestinationTasks) })
+      .where(and(eq(dailyPlans.id, destination.id), eq(dailyPlans.userId, input.userId)));
+    await tx.update(dailyPlans)
+      .set({ criticalTasks: JSON.stringify(sourceTasks.filter((item) => item.id !== input.taskId)) })
+      .where(and(eq(dailyPlans.id, source.id), eq(dailyPlans.userId, input.userId)));
+
+    return { moved: true };
+  });
 }
 
 // ─── Check-Ins ────────────────────────────────────────────────────────────────
@@ -1075,15 +1161,6 @@ export async function dismissPatternInsight(id: number, userId: number): Promise
   await db.update(patternInsights)
     .set({ dismissedAt: new Date() })
     .where(and(eq(patternInsights.id, id), eq(patternInsights.userId, userId)));
-}
-
-export async function clearOldPatternInsights(userId: number): Promise<void> {
-  const db = await getDb();
-  if (!db) return;
-  // Remove insights older than 14 days
-  const cutoff = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000);
-  await db.delete(patternInsights)
-    .where(and(eq(patternInsights.userId, userId), lte(patternInsights.generatedAt, cutoff)));
 }
 
 // ─── Account Deletion ─────────────────────────────────────────────────────────

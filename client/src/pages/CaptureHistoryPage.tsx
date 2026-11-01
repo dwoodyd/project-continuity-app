@@ -35,7 +35,17 @@ export default function CaptureHistoryPage() {
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
 
-  const { data, isLoading, refetch } = trpc.capture.recent.useQuery({ limit: 50 });
+  const {
+    data,
+    isLoading,
+    refetch,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = trpc.capture.recent.useInfiniteQuery(
+    { limit: 20 },
+    { getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined },
+  );
   const deleteCapture = trpc.capture.delete.useMutation({
     onSuccess: () => {
       setDeletingId(null);
@@ -45,7 +55,7 @@ export default function CaptureHistoryPage() {
     onError: () => setDeletingId(null),
   });
 
-  const captures = (data?.captures ?? []) as CaptureRow[];
+  const captures = (data?.pages.flatMap((page) => page.captures) ?? []) as CaptureRow[];
 
   const handleDelete = (id: number) => {
     if (confirmDeleteId !== id) {
@@ -230,6 +240,18 @@ export default function CaptureHistoryPage() {
           </div>
         );
       })}
+
+      {hasNextPage && (
+        <Button
+          variant="outline"
+          className="w-full"
+          onClick={() => fetchNextPage()}
+          disabled={isFetchingNextPage}
+        >
+          {isFetchingNextPage ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+          {isFetchingNextPage ? "Loading older captures…" : "Load older captures"}
+        </Button>
+      )}
     </div>
   );
 }

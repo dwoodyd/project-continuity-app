@@ -637,7 +637,7 @@ export default function VaultPage() {
       </div>
       {/* Filter tabs */}
       <div className="flex gap-1.5 flex-wrap">
-        {(["all", "inbox", "review", "mapped", "active", "today", "parked", "done"] as const).map((state) => (
+        {(["all", "inbox", "review", "mapped", "active", "today", "parked", "done", "archived"] as const).map((state) => (
           <button
             key={state}
             onClick={() => setFilterState(state)}

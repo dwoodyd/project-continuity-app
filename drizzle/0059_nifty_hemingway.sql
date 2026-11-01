@@ -1,0 +1,1 @@
+ALTER TABLE `daily_plans` ADD CONSTRAINT `daily_plans_user_date_unique` UNIQUE(`userId`,`date`);

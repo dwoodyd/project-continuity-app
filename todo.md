@@ -2690,3 +2690,13 @@
 - [x] Add a calm in-context marker identifying the saved date when an open thread is restored.
 - [x] Make task completion, uncomplete, add, edit, removal, push-to-tomorrow, and reorder failures visible and retryable; roll back an optimistic completion when the server write fails.
 - [x] Add skipped-day, completed, empty-list, and tomorrow-task regressions; validate TypeScript and the full suite: 63 files / 605 tests.
+
+## App-wide Member Continuity Safeguards (Nov 1)
+- [x] Apply the no-loss continuity rule to every member, not only a single account. Daily task recovery now uses the latest explicit plan snapshot regardless of how long a member has been away, while respecting completed and explicitly removed/empty task decisions.
+- [x] Add and apply migration `0059_nifty_hemingway.sql`, enforcing a single authoritative `daily_plans` record for each `(userId, date)` so concurrent Today requests cannot create hidden task snapshots.
+- [x] Replace the push-to-tomorrow two-write sequence with a single database transaction that verifies the destination write before removing the source; the UI only confirms a move when that transaction succeeds.
+- [x] Stop automatic age-based deletion of member-owned Pattern Insights.
+- [x] Prevent connected assistants from hard-deleting Resume Points: their DELETE action now parks the thread, returns the preserved record, and leaves unarchiving under member control.
+- [x] Make Scratch Pad → Vault copy-based; the original note remains until the member explicitly removes it.
+- [x] Make old captures reachable through cursor-paginated Capture Archive history and add visible archived filters for Projects and Knowledge Vault.
+- [x] Add app-wide continuity charter regressions plus task, capture, and check-in coverage. TypeScript and the full suite pass: 64 files / 612 tests.

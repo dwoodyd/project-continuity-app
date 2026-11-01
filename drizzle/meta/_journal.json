@@ -414,6 +414,13 @@
       "when": 1792352260924,
       "tag": "0058_tough_shatterstar",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "5",
+      "when": 1793561670167,
+      "tag": "0059_nifty_hemingway",
+      "breakpoints": true
     }
   ]
 }

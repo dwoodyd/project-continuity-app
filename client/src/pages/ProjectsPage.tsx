@@ -281,7 +281,7 @@ export default function ProjectsPage() {
 
       {/* Filter tabs */}
       <div className="flex gap-1.5 flex-wrap">
-        {(["all", "active", "mapped", "idea", "paused", "completed"] as const).map((s) => (
+        {(["all", "active", "mapped", "idea", "paused", "completed", "archived"] as const).map((s) => (
           <button
             key={s}
             onClick={() => setFilter(s)}

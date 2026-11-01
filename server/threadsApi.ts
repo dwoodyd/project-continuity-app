@@ -4,7 +4,6 @@ import { Redis as UpstashRedis } from "@upstash/redis";
 import {
   completeThread,
   createThread,
-  deleteThreadBySlug,
   findAssistantTokenByHash,
   getThreadBySlug,
   listThreads,
@@ -215,9 +214,24 @@ export function registerThreadsApi(app: express.Express) {
     const token = res.locals.assistantToken as TokenRecord;
     const slug = String(req.params.slug ?? "").toLowerCase();
     if (!validSlug(slug)) return error(res, 400, "validation", "Use a valid Resume Point slug.", { slug: "Use lowercase letters, numbers, and hyphens (max 64)." });
-    const deleted = await deleteThreadBySlug(token.userId, slug);
-    if (!deleted) return error(res, 404, "not_found", "That Resume Point was not found.");
-    return res.status(204).end();
+    const outcome = await updateThreadBySlug(token.userId, slug, { parked: true }, {
+      source: token.label,
+    });
+    if (outcome.kind === "not_found") return error(res, 404, "not_found", "That Resume Point was not found.");
+    if (outcome.kind === "conflict") {
+      return res.status(409).json({
+        error: { code: "conflict", message: "This Resume Point changed before it could be archived.", fields: {} },
+        thread: toApiThread(outcome.current),
+      });
+    }
+
+    // A connected assistant may set aside a thread, but cannot make a
+    // member-created work record disappear. The member can unpark it in the
+    // Resume Point archive, while permanent account deletion stays explicit.
+    return res.status(200).json({
+      archived: true,
+      thread: toApiThread(outcome.thread),
+    });
   });
 
   app.use("/api/v1/threads", router);

@@ -19,7 +19,6 @@ import {
   getActivePatternInsights,
   insertPatternInsight,
   dismissPatternInsight,
-  clearOldPatternInsights,
   getFocusSessionsByProject,
   getDecisionsByProject,
   getProjectMemoryEvents,
@@ -247,8 +246,8 @@ Rules:
       insights = [];
     }
 
-    // Clear old insights and persist new ones
-    await clearOldPatternInsights(userId);
+    // Insights are member-owned records. New pattern detection may add fresh
+    // observations, but age alone must never erase prior context.
     const now = new Date();
     const savedIds: number[] = [];
     for (const ins of insights.slice(0, 5)) {

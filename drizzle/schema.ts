@@ -489,7 +489,11 @@ export const dailyPlans = mysqlTable("daily_plans", {
   clarityModeSuggestion: varchar("clarityModeSuggestion", { length: 50 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-});
+}, (table) => [
+  // A member has one authoritative task snapshot for each local day. This keeps
+  // concurrent Today requests from creating hidden duplicate plans.
+  uniqueIndex("daily_plans_user_date_unique").on(table.userId, table.date),
+]);
 export type DailyPlan = typeof dailyPlans.$inferSelect;
 export type InsertDailyPlan = typeof dailyPlans.$inferInsert;
 
