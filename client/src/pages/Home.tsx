@@ -1602,7 +1602,10 @@ export default function Home() {
   // Drag-to-reorder state
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
-  const updateTasks = trpc.dailyPlan.updateTasks.useMutation({ onSuccess: () => refetchPlan() });
+  const updateTasks = trpc.dailyPlan.updateTasks.useMutation({
+    onSuccess: () => refetchPlan(),
+    onError: () => notify.error("The task order didn't save. Your list is still here."),
+  });
 
   // Touch reorder state
   const touchDragIndex = useRef<number | null>(null);
@@ -1662,24 +1665,53 @@ export default function Home() {
       setOptimisticDone((prev) => { const n = { ...prev }; delete n[variables.taskId]; return n; });
       refetchPlan(); refetchGam();
     },
+    onError: (_error, variables) => {
+      clearTimeout(undoTimers.current[variables.taskId]);
+      delete undoTimers.current[variables.taskId];
+      setPendingUndoTaskIds((prev) => { const next = new Set(prev); next.delete(variables.taskId); return next; });
+      setOptimisticDone((prev) => { const next = { ...prev }; delete next[variables.taskId]; return next; });
+      notify.error("That completion didn't save — tap to retry.", {
+        description: "The task is still open.",
+        action: { label: "Tap to retry", onClick: () => completeTaskMutation.mutate(variables) },
+      });
+    },
   });
   const uncompleteTaskMutation = trpc.checkIns.uncompleteTask.useMutation({
     onSuccess: (_data, variables) => {
       setOptimisticDone((prev) => { const n = { ...prev }; delete n[variables.taskId]; return n; });
       refetchPlan();
     },
+    onError: (_error, variables) => {
+      setOptimisticDone((prev) => ({ ...prev, [variables.taskId]: true }));
+      notify.error("That change didn't save — tap to retry.", {
+        action: { label: "Tap to retry", onClick: () => uncompleteTaskMutation.mutate(variables) },
+      });
+    },
   });
   const addTaskMutation = trpc.checkIns.addTask.useMutation({
     onSuccess: () => refetchPlan(),
+    onError: (_error, variables) => notify.error("That task didn't save — tap to retry.", {
+      description: "Your words are still ready to send.",
+      action: { label: "Tap to retry", onClick: () => addTaskMutation.mutate(variables) },
+    }),
   });
   const editTaskMutation = trpc.checkIns.editTask.useMutation({
     onSuccess: () => refetchPlan(),
+    onError: (_error, variables) => notify.error("That edit didn't save — tap to retry.", {
+      action: { label: "Tap to retry", onClick: () => editTaskMutation.mutate(variables) },
+    }),
   });
   const removeTaskMutation = trpc.checkIns.removeTask.useMutation({
     onSuccess: () => refetchPlan(),
+    onError: (_error, variables) => notify.error("That removal didn't save — tap to retry.", {
+      action: { label: "Tap to retry", onClick: () => removeTaskMutation.mutate(variables) },
+    }),
   });
   const pushToTomorrowMutation = trpc.checkIns.pushTaskToTomorrow.useMutation({
     onSuccess: () => { refetchPlan(); notify.saved("Moved to tomorrow.", { description: "It'll be there when you're ready." }); },
+    onError: (_error, variables) => notify.error("That move didn't save — tap to retry.", {
+      action: { label: "Tap to retry", onClick: () => pushToTomorrowMutation.mutate(variables) },
+    }),
   });
 
   // Inline edit state
@@ -1776,6 +1808,11 @@ export default function Home() {
       );
     } catch { return []; }
   }, [todayPlan?.criticalTasks, optimisticDone]);
+
+  const continuitySourceDate = useMemo(() => {
+    const source = tasks.find((task: any) => typeof task.continuitySourceDate === "string")?.continuitySourceDate;
+    return typeof source === "string" ? source : null;
+  }, [tasks]);
 
   // carryover tasks: stored in likelyDistractions field as a workaround until schema is extended
   const carryoverTasks: string[] = useMemo(() => {
@@ -2887,6 +2924,14 @@ export default function Home() {
               </button>
             </div>
           </div>
+          {continuitySourceDate && (
+            <div className="mb-3 flex items-start gap-2 rounded-xl border border-amber-300/30 bg-amber-50/40 px-3 py-2 dark:border-amber-800/35 dark:bg-amber-900/10">
+              <Anchor className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-300" />
+              <p className="text-xs leading-relaxed text-amber-900/80 dark:text-amber-100/75">
+                Your open thread was kept from {format(new Date(`${continuitySourceDate}T12:00:00`), "MMMM d")}. It&apos;s here when you&apos;re ready.
+              </p>
+            </div>
+          )}
           {allTasksDone && (
             <div className="space-y-2">
               <div className="p-4 rounded-xl border border-emerald-200/60 dark:border-emerald-800/40 bg-emerald-50/60 dark:bg-emerald-900/10">

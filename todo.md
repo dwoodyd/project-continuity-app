@@ -2682,3 +2682,11 @@
 - [x] Set both decision forms to `target="_top"` so a consent page presented in an integration frame must navigate the top-level context to the callback response.
 - [x] Preserve the server-side 302, same-code replay, PKCE binding, and state behavior. Source audit confirms no client-side submission code; TypeScript and all 62 test files / 601 tests pass.
 - [ ] Owner retest: confirm a fresh real Claude connection reaches `claude.ai/api/mcp/auth_callback` in Safari and Chrome after one Allow tap.
+
+## Durable Task Thread Recovery (Nov 1)
+- [x] Audit the founder account read-only: saved daily-plan task JSON was retained; the newest row is Oct 23, 2026 with one unfinished task. There are no later daily-plan rows for this account in the production database, so no newer mobile task record exists to recover there.
+- [x] Replace Today’s one-day-only carry rule with a member-scoped historical resolver that finds the latest explicit task snapshot before the current local day and restores its unfinished tasks after any gap.
+- [x] Respect the latest task snapshot: completed items and an explicit empty task list are never resurrected from older records.
+- [x] Add a calm in-context marker identifying the saved date when an open thread is restored.
+- [x] Make task completion, uncomplete, add, edit, removal, push-to-tomorrow, and reorder failures visible and retryable; roll back an optimistic completion when the server write fails.
+- [x] Add skipped-day, completed, empty-list, and tomorrow-task regressions; validate TypeScript and the full suite: 63 files / 605 tests.

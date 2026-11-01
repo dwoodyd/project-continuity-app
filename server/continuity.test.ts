@@ -23,6 +23,7 @@ vi.mock("./db", () => ({
   updateSourceItem: vi.fn().mockResolvedValue(undefined),
   getDailyPlan: vi.fn().mockResolvedValue(null),
   getRecentDailyPlans: vi.fn().mockResolvedValue([]),
+  getPriorDailyPlans: vi.fn().mockResolvedValue([]),
   upsertDailyPlan: vi.fn().mockResolvedValue(1),
   updateDailyPlan: vi.fn().mockResolvedValue(undefined),
   getCheckIns: vi.fn().mockResolvedValue([]),

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import { TRPCError } from "@trpc/server";
 import { drizzle } from "drizzle-orm/mysql2";
 import { createBoundedDatabasePool } from "./_core/databasePool";
@@ -328,6 +328,20 @@ export async function getRecentDailyPlans(userId: number, limit = 7): Promise<Da
   if (!db) return [];
   return db.select().from(dailyPlans)
     .where(eq(dailyPlans.userId, userId))
+    .orderBy(desc(dailyPlans.date))
+    .limit(limit);
+}
+
+/**
+ * Returns the member's plan snapshots before a given local day. This is used to
+ * restore unfinished member-authored work after an absence; plans are immutable
+ * source snapshots and the caller decides which current task state wins.
+ */
+export async function getPriorDailyPlans(userId: number, beforeDate: string, limit = 90): Promise<DailyPlan[]> {
+  const db = await getDb();
+  if (!db) return [];
+  return db.select().from(dailyPlans)
+    .where(and(eq(dailyPlans.userId, userId), lt(dailyPlans.date, beforeDate)))
     .orderBy(desc(dailyPlans.date))
     .limit(limit);
 }

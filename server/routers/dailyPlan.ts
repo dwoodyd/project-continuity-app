@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   getDailyPlan,
+  getPriorDailyPlans,
   getRecentDailyPlans,
   updateDailyPlan,
   upsertDailyPlan,
@@ -9,6 +10,7 @@ import {
 } from "../db";
 import { protectedProcedure, router } from "../_core/trpc";
 import { getNowInTimezone, resolveDate, subtractDay } from "../utils/dateUtils";
+import { recoverUnfinishedTasks } from "../utils/taskContinuity";
 
 // Tomorrow task schema (lighter — no done flag, no carryover tracking)
 const tomorrowTaskSchema = z.object({
@@ -38,60 +40,29 @@ export const dailyPlanRouter = router({
       const date = resolveDate(input?.localDate);
       let plan = await getDailyPlan(ctx.user.id, date);
 
-      // ── Auto-carry: surface yesterday's thread immediately, no check-in required ──
-      // If today has no criticalTasks yet, pull from yesterday's tomorrowTasks +
-      // unfinished criticalTasks and write them now so they're visible on first open.
+      // ── Auto-carry: surface the open thread immediately, no check-in required ──
+      // If today has no tasks, recover from the most recent durable snapshots—not
+      // merely yesterday. A missed day must never make a member's open work vanish.
       const todayTasks: any[] = (() => {
         try { return JSON.parse(plan?.criticalTasks ?? "[]"); } catch { return []; }
       })();
 
       if (todayTasks.length === 0) {
-        const yesterdayStr = subtractDay(date, 1);
-        const yesterday = await getDailyPlan(ctx.user.id, yesterdayStr);
-        if (yesterday) {
-          const tomorrowTasks: any[] = (() => {
-            try { return JSON.parse(yesterday.tomorrowTasks ?? "[]"); } catch { return []; }
-          })();
-          const yesterdayCritical: any[] = (() => {
-            try { return JSON.parse(yesterday.criticalTasks ?? "[]"); } catch { return []; }
-          })();
-          const unfinished = yesterdayCritical.filter((t: any) => !t.done);
+        const priorPlans = await getPriorDailyPlans(ctx.user.id, date);
+        const recovery = recoverUnfinishedTasks(priorPlans);
+        const carried = recovery.tasks.map((task) => ({
+          ...task,
+          id: task.id ?? `carry-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+          done: false,
+          projectId: task.projectId ?? null,
+          carryoverCount: (task.carryoverCount ?? 0) + 1,
+          isUserAdded: true,
+          continuitySourceDate: recovery.sourceDates[0] ?? null,
+        }));
 
-          // Merge: tomorrowTasks first, then any unfinished that aren't already included
-          const seen = new Set<string>();
-          const carried: any[] = [];
-          for (const t of tomorrowTasks) {
-            const key = t.title.trim().toLowerCase();
-            if (!seen.has(key)) {
-              seen.add(key);
-              carried.push({
-                id: t.id ?? `carry-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-                title: t.title,
-                done: false,
-                projectId: t.projectId ?? null,
-                energyLevel: t.energyLevel,
-                carryoverCount: 0,
-                isUserAdded: true,
-              });
-            }
-          }
-          for (const t of unfinished) {
-            const key = t.title.trim().toLowerCase();
-            if (!seen.has(key)) {
-              seen.add(key);
-              carried.push({
-                ...t,
-                done: false,
-                carryoverCount: (t.carryoverCount ?? 0) + 1,
-                isUserAdded: true,
-              });
-            }
-          }
-
-          if (carried.length > 0) {
-            const planId = await upsertDailyPlan({ userId: ctx.user.id, date, criticalTasks: JSON.stringify(carried) });
-            plan = await getDailyPlan(ctx.user.id, date);
-          }
+        if (carried.length > 0) {
+          await upsertDailyPlan({ userId: ctx.user.id, date, criticalTasks: JSON.stringify(carried) });
+          plan = await getDailyPlan(ctx.user.id, date);
         }
       }
 
