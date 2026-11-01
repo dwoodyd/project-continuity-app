@@ -753,7 +753,10 @@ export async function hydrateOpenTaskProjection(
     lte(memberTasks.scheduledDate, date),
   ));
   return (open as MemberTask[])
-    .filter((task) => projection ? task.projection === projection : (task.projection === "today" || task.scheduledDate === date))
+    // With no projection filter (Today), every open task scheduled on or before
+    // this local date remains part of the member's thread. In particular, a
+    // Tomorrow task must survive if the member skips the following day too.
+    .filter((task) => projection ? task.projection === projection : task.scheduledDate <= date)
     .map((task) => parseDurableTaskPayload(task.payload))
     .filter((task): task is DurableTaskPayload => Boolean(task))
     .sort((a, b) => (a.continuityOrder ?? 0) - (b.continuityOrder ?? 0));

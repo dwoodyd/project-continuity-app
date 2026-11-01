@@ -29,12 +29,15 @@ describe("durable member task ledger", () => {
 
   it("hydrates the Today projection from open task records after stale or missing screen JSON", () => {
     const router = source("server/routers/dailyPlan.ts");
+    const db = source("server/db.ts");
     const today = router.slice(router.indexOf("getToday: protectedProcedure"), router.indexOf("getByDate: protectedProcedure"));
 
     expect(today).toContain("hydrateOpenTaskProjection(ctx.user.id, date)");
     expect(today).toContain("projection_synced");
     expect(today).toContain("projectedTaskJsonWasMalformed");
     expect(today).toContain("Do not overwrite corrupted legacy JSON");
+    expect(db).toContain("task.scheduledDate <= date");
+    expect(db).toContain("Tomorrow task must survive if the member skips the following day too");
   });
 
   it("uses durable task commands for today, tomorrow, morning, evening, and Scratch task writes", () => {
