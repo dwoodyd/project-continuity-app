@@ -4,6 +4,7 @@ import { trpc } from "@/lib/trpc";
 import notify from "@/lib/notify";
 import { Button } from "@/components/ui/button";
 import { PageMeta } from "@/components/PageMeta";
+import { getBrowserTimezone, getNowInTimezone } from "@/lib/memberTime";
 
 type ArchivedTask = {
   id: string;
@@ -96,7 +97,7 @@ export default function TaskArchivePage() {
                   variant="outline"
                   className="shrink-0 gap-1.5"
                   disabled={restore.isPending}
-                  onClick={() => restore.mutate({ taskId: entry.taskId })}
+                  onClick={() => restore.mutate({ taskId: entry.taskId, localDate: getNowInTimezone(getBrowserTimezone()).dateStr })}
                 >
                   <RotateCcw className="h-3.5 w-3.5" /> Restore
                 </Button>

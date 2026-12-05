@@ -29,7 +29,7 @@ describe("native-quality mobile baseline", () => {
     expect(layout).toContain('paddingBottom: "max(env(safe-area-inset-bottom, 0px), 14px)"');
     expect(layout).toContain('min-h-[100svh] h-[100dvh]');
     expect(scene).toContain('poster={resolvedPoster}');
-    expect(scene).toContain('onError={() => setVideoFailed(true)}');
+    expect(scene).toContain('onError={media.onError}');
   });
 
   it("declares a standalone, portrait PWA with maskable icons and aligned launch chrome", () => {

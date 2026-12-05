@@ -82,6 +82,7 @@ import { ThreadView } from "@/components/ThreadView";
 import { UpgradeNudge } from "@/components/UpgradeNudge";
 import { FoundingRateInvite } from "@/components/FoundingRateInvite";
 import WrenPlayer from "@/components/WrenPlayer";
+import { TodayTaskList } from "@/components/TodayTaskList";
 import { TodayGreetingWren } from "@/components/TodayGreetingWren";
 import { IntroWrenScene } from "@/components/IntroWrenScene";
 import { WREN_CLIPS, WREN_STILLS, WREN_SURFACE_MEDIA, WREN_TODAY_GREETING_MEDIA } from "@/lib/wrenClips";
@@ -144,6 +145,7 @@ const TaskItem = React.memo(function TaskItem({
   onEdit,
   onRemove,
   onPushToTomorrow,
+  onMove,
   isCarryover = false,
   pendingUndo = false,
 }: {
@@ -154,6 +156,7 @@ const TaskItem = React.memo(function TaskItem({
   onEdit: (id: string, currentTitle: string) => void;
   onRemove: (id: string) => void;
   onPushToTomorrow: (id: string) => void;
+  onMove?: (id: string, direction: -1 | 1) => void;
   isCarryover?: boolean;
   pendingUndo?: boolean;
 }) {
@@ -240,11 +243,11 @@ const TaskItem = React.memo(function TaskItem({
         )}
       </div>
       {/* Context menu — edit / push to tomorrow / remove */}
-      {!task.done && (
+      {(
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
-              className="opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity text-muted-foreground hover:text-foreground p-1 rounded-lg hover:bg-foreground/5 shrink-0"
+              className="text-muted-foreground hover:text-foreground p-2 rounded-lg hover:bg-foreground/5 shrink-0"
               aria-label="Task options"
             >
               <MoreHorizontal className="w-3.5 h-3.5" />
@@ -254,18 +257,22 @@ const TaskItem = React.memo(function TaskItem({
             <DropdownMenuItem onClick={() => onEdit(task.id, task.title)}>
               <Pencil className="w-3.5 h-3.5 mr-2" /> Edit
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => onUnstick({ id: task.id, title: task.title, projectId: task.projectId })}>
+            {!task.done && <DropdownMenuItem onClick={() => onUnstick({ id: task.id, title: task.title, projectId: task.projectId })}>
               <AlertTriangle className="w-3.5 h-3.5 mr-2" /> Get unstuck
-            </DropdownMenuItem>
+            </DropdownMenuItem>}
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => onPushToTomorrow(task.id)}>
+            {!task.done && <DropdownMenuItem onClick={() => onPushToTomorrow(task.id)}>
               <CalendarClock className="w-3.5 h-3.5 mr-2" /> Push to tomorrow
-            </DropdownMenuItem>
+            </DropdownMenuItem>}
+            {onMove && <>
+              <DropdownMenuItem onClick={() => onMove(task.id, -1)}>Move earlier</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => onMove(task.id, 1)}>Move later</DropdownMenuItem>
+            </>}
             <DropdownMenuItem
               onClick={() => onRemove(task.id)}
               className="text-destructive focus:text-destructive"
             >
-              <Trash2 className="w-3.5 h-3.5 mr-2" /> Remove
+              <Trash2 className="w-3.5 h-3.5 mr-2" /> Archive
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -1382,7 +1389,7 @@ export default function Home() {
     onError: () => notify.error("Dashboard preferences could not be saved. Please try again."),
   });
   const isModuleVisible = useCallback(
-    (key: DashboardModuleKey) => !dashboardLayout.hidden.includes(key),
+    (key: DashboardModuleKey) => key === "tasks" || !dashboardLayout.hidden.includes(key),
     [dashboardLayout.hidden],
   );
   const persistDashboardLayout = useCallback(
@@ -1728,6 +1735,7 @@ export default function Home() {
   const [editingTaskTitle, setEditingTaskTitle] = useState("");
   const [addingTask, setAddingTask] = useState(false);
   const [newTaskTitle, setNewTaskTitle] = useState("");
+  const [recentlyAddedTaskId, setRecentlyAddedTaskId] = useState<string | null>(null);
   const newTaskInputRef = useRef<HTMLInputElement>(null);
   // On mobile, autoFocus is blocked by browser policy unless triggered by a direct
   // user gesture. Use a ref + rAF to programmatically focus after the element mounts.
@@ -1778,12 +1786,18 @@ export default function Home() {
     uncompleteTaskMutation.mutate({ taskId, date: localDateStr });
   }, [uncompleteTaskMutation, localDateStr]);
 
-  const handleAddTask = useCallback(() => {
+  const handleAddTask = useCallback(async () => {
     const title = newTaskTitle.trim();
+    if (addTaskMutation.isPending) return;
     if (!title) { setAddingTask(false); return; }
-    addTaskMutation.mutate({ title, localDate: localDateStr });
-    setNewTaskTitle("");
-    setAddingTask(false);
+    try {
+      const saved = await addTaskMutation.mutateAsync({ title, localDate: localDateStr });
+      if ("routedTo" in saved.task && saved.task.routedTo === "tomorrow") {
+        notify.saved("Saved for tomorrow.", { description: "Today's close is already held, so this task is kept in tomorrow's plan." });
+      } else setRecentlyAddedTaskId(saved.task.id);
+      setNewTaskTitle("");
+      setAddingTask(false);
+    } catch { /* Keep the draft visible; the mutation supplies retry feedback. */ }
   }, [addTaskMutation, newTaskTitle, localDateStr]);
 
   const handleEditTask = useCallback((id: string, currentTitle: string) => {
@@ -1791,12 +1805,15 @@ export default function Home() {
     setEditingTaskTitle(currentTitle);
   }, []);
 
-  const handleEditSave = useCallback(() => {
+  const handleEditSave = useCallback(async () => {
     if (!editingTaskId) return;
     const title = editingTaskTitle.trim();
-    if (title) editTaskMutation.mutate({ taskId: editingTaskId, title, localDate: localDateStr });
-    setEditingTaskId(null);
-    setEditingTaskTitle("");
+    if (!title || editTaskMutation.isPending) return;
+    try {
+      await editTaskMutation.mutateAsync({ taskId: editingTaskId, title, localDate: localDateStr });
+      setEditingTaskId(null);
+      setEditingTaskTitle("");
+    } catch { /* Keep the draft visible; no optimistic dismissal on error. */ }
   }, [editTaskMutation, editingTaskId, editingTaskTitle, localDateStr]);
 
   const handleRemoveTask = useCallback((id: string) => {
@@ -1940,17 +1957,7 @@ export default function Home() {
   };
 
   const capacityLevel: CapacityLevel = (todayPlan?.capacityLevel as CapacityLevel) ?? "partial";
-  // Capacity-based task limits apply only to AI-generated tasks.
-  // User-added tasks (isUserAdded: true) are always visible regardless of capacity.
-  const taskLimit = capacityLevel === "full" ? 3 : capacityLevel === "partial" ? 2 : 1;
-  const visibleTasks = useMemo(() => {
-    const userAdded = tasks.filter((t: any) => t.isUserAdded);
-    const aiGenerated = tasks.filter((t: any) => !t.isUserAdded);
-    const visibleAi = aiGenerated.slice(0, Math.max(0, taskLimit - userAdded.length));
-    // Preserve original order: interleave by original index
-    return tasks.filter((t: any) => t.isUserAdded || visibleAi.some((a: any) => a.id === t.id));
-  }, [tasks, taskLimit]);
-  const hiddenTaskCount = tasks.length - visibleTasks.length;
+  // All durable records remain reachable; the presentation limits rows, not data.
   const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   const greetingWrenMedia = hour < 12
     ? WREN_TODAY_GREETING_MEDIA.morning
@@ -2036,7 +2043,7 @@ export default function Home() {
         run: () => recallThreadLock.mutate({ id: activeThreadLock.id }),
       };
     }
-    const nextTask = visibleTasks.find((task: any) => !task.done);
+    const nextTask = tasks.find((task: any) => !task.done);
     if (nextTask) {
       return {
         label: nextTask.title,
@@ -2162,8 +2169,13 @@ export default function Home() {
             onClick={() => setReentrySurfaceRestored(true)}
             className="self-center text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
           >
-            Restore everything
+            Show full dashboard
           </button>
+          <nav aria-label="Saved work controls" className="flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
+            <a href="/resume-point" className="hover:text-foreground underline underline-offset-4">Resume Point · Edit</a>
+            <a href="/check-ins" className="hover:text-foreground underline underline-offset-4">History</a>
+            <a href="/tasks/archive" className="hover:text-foreground underline underline-offset-4">Task Archive / Restore</a>
+          </nav>
         </main>
       </>
     );
@@ -2218,13 +2230,14 @@ export default function Home() {
                 <button
                   type="button"
                   onClick={() => toggleDashboardModule(key)}
+                  disabled={key === "tasks" || updateDashboardLayout.isPending}
                   className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
                   role="switch"
                   aria-checked={visible}
                   aria-label={`${visible ? "Hide" : "Add"} ${module.label} on dashboard`}
                 >
                   {visible ? <Eye className="w-3.5 h-3.5" aria-hidden="true" /> : <EyeOff className="w-3.5 h-3.5" aria-hidden="true" />}
-                  {visible ? "Shown" : "Add"}
+                  {key === "tasks" ? "Always here" : visible ? "Shown" : "Add"}
                 </button>
               </div>
             );
@@ -2396,7 +2409,7 @@ export default function Home() {
           >
             <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
-          {pendingIdeaCount > 0 && (
+          {isModuleVisible("ideas") && pendingIdeaCount > 0 && (
             <button
               onClick={() => navigate("/settings?tab=ideas")}
               className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-xs text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/30 transition-colors shrink-0"
@@ -2426,7 +2439,7 @@ export default function Home() {
       </div>
 
       {/* ── Primary Action: one context-aware next move ───────────────────── */}
-      <div className="flex items-center gap-2" style={{ order: -9 }}>
+      <div className="flex items-center gap-2 flex-wrap" style={{ order: -5 }}>
         <button
           onClick={() => {
             if (topAlert === "thread_lock" && activeThreadLock) {
@@ -2506,7 +2519,7 @@ export default function Home() {
           </div>
         </div>
       )}
-      {topAlert === "check_in_due" && (
+      {isModuleVisible("daily_rhythm") && topAlert === "check_in_due" && (
         <button
           onClick={() => openCheckIn(activePeriod)}
           className="w-full text-left p-4 rounded-xl border transition-all duration-150 active:scale-[0.99] hover:brightness-110"
@@ -2526,7 +2539,7 @@ export default function Home() {
           </p>
         </button>
       )}
-      {topAlert === "capacity_low" && (
+      {isModuleVisible("daily_rhythm") && topAlert === "capacity_low" && (
         <div className="p-4 rounded-xl bg-red-50 dark:bg-red-900/10 border border-red-200 dark:border-red-800">
           <div className="flex items-center gap-2 mb-1">
             <BatteryLow className="w-4 h-4 text-red-500" />
@@ -2537,7 +2550,7 @@ export default function Home() {
           </p>
         </div>
       )}
-      {topAlert === "capacity_partial" && (
+      {isModuleVisible("daily_rhythm") && topAlert === "capacity_partial" && (
         <div className="p-3 rounded-xl bg-amber-50/60 dark:bg-amber-900/10 border border-amber-200/60 dark:border-amber-800/40">
           <div className="flex items-center gap-2">
             <BatteryMedium className="w-3.5 h-3.5 text-amber-500" />
@@ -2545,7 +2558,7 @@ export default function Home() {
           </div>
         </div>
       )}
-      {topAlert === "blocker" && (() => {
+      {isModuleVisible("threshold") && topAlert === "blocker" && (() => {
         const blockedProject = activeProjects?.find((p) => p.status === "active" && p.nextStep?.toLowerCase().includes("blocked"));
         if (!blockedProject) return null;
         return (
@@ -2589,7 +2602,7 @@ export default function Home() {
           </div>
         </div>
       )}
-      {topAlert === "weekly_review" && (
+      {isModuleVisible("evidence") && topAlert === "weekly_review" && (
         <div className="p-3 rounded-xl border" style={{ background: "color-mix(in srgb, var(--primary) 6%, transparent)", borderColor: "color-mix(in srgb, var(--primary) 20%, transparent)" }}>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -2603,7 +2616,7 @@ export default function Home() {
           </div>
         </div>
       )}
-      {topAlert === "tomorrow_brief" && tomorrowBrief && (
+      {isModuleVisible("guidance") && topAlert === "tomorrow_brief" && tomorrowBrief && (
         <div className="p-4 rounded-xl bg-card border border-border card-shadow">
           <div className="flex items-center gap-2 mb-2">
             <Moon className="w-3.5 h-3.5 text-muted-foreground" />
@@ -2612,7 +2625,7 @@ export default function Home() {
           <p className="text-sm text-foreground leading-relaxed">{tomorrowBrief}</p>
         </div>
       )}
-      {topAlert === "sanctuary_nudge" && (
+      {isModuleVisible("ideas") && topAlert === "sanctuary_nudge" && (
         <div className="p-3 rounded-xl bg-amber-50/60 dark:bg-amber-900/10 border border-amber-200/60 dark:border-amber-800/40">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -2627,7 +2640,7 @@ export default function Home() {
         </div>
       )}
       {/* ── AI Guidance (always shown when plan exists) ─────────────────────── */}
-      {todayPlan?.generatedGuidance && (
+      {isModuleVisible("guidance") && todayPlan?.generatedGuidance && (
         <div className="relative p-4 rounded-xl overflow-hidden" style={{ background: "color-mix(in srgb, var(--primary) 6%, transparent)", border: "1px solid color-mix(in srgb, var(--primary) 18%, transparent)" }}>
           <div className="flex items-center gap-2 mb-2">
             <Sparkles className="w-3.5 h-3.5" style={{ color: "var(--accent-tint-text)" }} />
@@ -2637,6 +2650,11 @@ export default function Home() {
         </div>
       )}
 
+      <nav aria-label="Saved work controls" className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm" style={{ order: -8 }}>
+        <a href="/resume-point" className="font-medium text-primary hover:underline">Resume Point · Edit</a>
+        <a href="/check-ins" className="text-muted-foreground hover:text-foreground hover:underline">History</a>
+        <a href="/tasks/archive" className="text-muted-foreground hover:text-foreground hover:underline">Task Archive / Restore</a>
+      </nav>
       <ResumePointCards
         context={resumePointContext}
         onMoveToCapture={() => {
@@ -2745,6 +2763,20 @@ export default function Home() {
         );
       })()}
 
+      <section className="space-y-2" style={{ order: 1000 }} aria-label="More for today">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">More for today</h2>
+          <button onClick={() => setCustomizeOpen(true)} className="min-h-9 text-xs font-medium text-primary hover:underline">Customize</button>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {dashboardLayout.order.filter(key => !isModuleVisible(key)).map(key => {
+            const module = DASHBOARD_MODULES.find(item => item.key === key);
+            if (!module) return null;
+            return <button key={key} onClick={() => toggleDashboardModule(key)} disabled={updateDashboardLayout.isPending} className="flex min-h-10 items-center justify-between gap-2 rounded-lg border border-border bg-card/30 px-3 text-left text-xs text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={`Show ${module.label}`}><span>{module.label}</span><Plus className="h-3.5 w-3.5" /></button>;
+          })}
+        </div>
+      </section>
+
       {/* Bento grid — 3-col desktop → 2-col tablet → 1-col mobile */}
       {/* Daily Rhythm — full-width above masonry so check-in cells never truncate */}
       {isModuleVisible("daily_rhythm") && <BentoCard
@@ -2808,7 +2840,7 @@ export default function Home() {
       </BentoCard>}
 
       {/* Ordered dashboard tiers: secondary context first, optional context by request. */}
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-3" style={{ order: -6 }}>
 
           {/* ── Wren Celebration Overlay ─────────────────────────────────────── */}
           {wrenCelebration && (
@@ -2844,7 +2876,7 @@ export default function Home() {
       )}
 
       {/* ── Carryover Tasks ─────────────────────────────────────────────────── */}
-      {carryoverTasks.length > 0 && !allTasksDone && (
+      {isModuleVisible("threshold") && carryoverTasks.length > 0 && !allTasksDone && (
         <div>
           <div className="flex items-center gap-2 mb-3">
             <RotateCcw className="w-3.5 h-3.5 text-amber-500" />
@@ -2869,7 +2901,7 @@ export default function Home() {
       {/* ── Stuck-State Intervention (auto-trigger Threshold Diagnosis) ───────── */}
       {(() => {
         const stuckTasks = tasks.filter((t: any) => !t.done && getCarryoverCount(t) >= 2);
-        if (stuckTasks.length === 0) return null;
+        if (!isModuleVisible("threshold") || stuckTasks.length === 0) return null;
         const mostStuck = stuckTasks.reduce((a: any, b: any) =>
           getCarryoverCount(a) >= getCarryoverCount(b) ? a : b
         );
@@ -2910,267 +2942,47 @@ export default function Home() {
         );
       })()}
 
-      {/* ── Today's Tasks ───────────────────────────────────────────────────── */}
-      {isModuleVisible("tasks") && (tasks.length > 0 || true) && (
-        <div className="break-inside-avoid mb-3" style={{ order: presentationOrder("tasks", dashboardLayout) }}>
-          <div className="flex items-center justify-between mb-3">
-            <p className="text-xs font-semibold uppercase tracking-widest" style={{ color: "oklch(0.72 0.14 72 / 0.60)" }}>
-              Today's tasks
-            </p>
-            <div className="flex items-center gap-2">
-              {tasks.length > 0 && (
-                <span className="text-xs text-muted-foreground/60">
-                  {completedTasks > 0 ? `${completedTasks}/${tasks.length}` : `${tasks.length} task${tasks.length !== 1 ? 's' : ''}`}
-                </span>
-              )}
-              <button
-                onClick={() => setAddingTask(true)}
-                className="flex items-center gap-1 text-xs text-muted-foreground/60 hover:text-foreground/80 transition-colors"
-                title="Add a task"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Add</span>
-              </button>
-            </div>
+      {/* Short presentation only: no task record is merged, removed or rewritten. */}
+      <section className="space-y-3 rounded-2xl border border-border bg-card/40 p-4" style={{ order: -100 }} aria-label="Today's tasks">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-xs font-semibold uppercase tracking-widest text-foreground">Today's tasks</h2>
+          <div className="flex items-center gap-3">
+            <a href="/tasks/archive" className="text-xs text-muted-foreground hover:text-foreground hover:underline">Archive / Restore</a>
+            <button onClick={() => setAddingTask(true)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-medium text-primary hover:bg-muted" title="Add a task"><Plus className="h-4 w-4" /> Add</button>
           </div>
-          {continuitySourceDate && (
-            <div className="mb-3 flex items-start gap-2 rounded-xl border border-amber-300/30 bg-amber-50/40 px-3 py-2 dark:border-amber-800/35 dark:bg-amber-900/10">
-              <Anchor className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-300" />
-              <p className="text-xs leading-relaxed text-amber-900/80 dark:text-amber-100/75">
-                Your open thread was kept from {format(new Date(`${continuitySourceDate}T12:00:00`), "MMMM d")}. It&apos;s here when you&apos;re ready.
-              </p>
-            </div>
-          )}
-          {allTasksDone && (
-            <div className="space-y-2">
-              <div className="p-4 rounded-xl border border-emerald-200/60 dark:border-emerald-800/40 bg-emerald-50/60 dark:bg-emerald-900/10">
-                <div className="flex items-start gap-3">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                  <div>
-                    <p className="text-sm font-medium text-emerald-700 dark:text-emerald-300">
-                      {completedTasks === 1 ? "One thing moved today." :
-                       completedTasks === 2 ? "Two things moved today." :
-                       `${completedTasks} things moved today.`}
-                    </p>
-                    <p className="text-xs text-emerald-600/60 dark:text-emerald-400/50 mt-0.5">
-                      That's the work. The rest is bonus.
-                    </p>
-                  </div>
-                </div>
-              </div>
-              {/* Allow adding more tasks even when all are done */}
-              {addingTask ? (
-                <div className="rounded-xl border border-primary/40 bg-card overflow-hidden">
-                  <div className="flex items-center gap-3 px-3 pt-2.5 pb-1">
-                    <div className="shrink-0 w-5 h-5 rounded-full border-2 border-foreground/20" />
-                    <input
-                      ref={newTaskInputRef}
-                      value={newTaskTitle}
-                      onChange={(e) => setNewTaskTitle(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") { handleAddTask(); }
-                        if (e.key === "Escape") { setAddingTask(false); setNewTaskTitle(""); }
-                      }}
-                      placeholder="What needs to happen today?"
-                      className="flex-1 min-w-0 bg-transparent text-sm outline-none text-foreground placeholder:text-muted-foreground/40"
-                      maxLength={300}
-                    />
-                  </div>
-                  <div className="flex items-center justify-between px-3 pb-2.5">
-                    <span className="text-xs text-muted-foreground/35 select-none hidden sm:inline">↵ to add · esc to cancel</span>
-                    <span className="text-xs text-muted-foreground/35 select-none sm:hidden">Tap Add when done</span>
-                    <div className="flex items-center gap-3">
-                      <button
-                        onClick={() => { setAddingTask(false); setNewTaskTitle(""); }}
-                        className="text-sm py-1 px-2 text-muted-foreground/50 hover:text-muted-foreground/80 transition-colors"
-                      >Cancel</button>
-                      <button
-                        onClick={handleAddTask}
-                        className="text-sm py-1 px-3 font-medium text-primary hover:text-primary/80 transition-colors"
-                      >Add →</button>
-                    </div>
-                  </div>
-                </div>
-              ) : null}
-            </div>
-          )}
-          {!allTasksDone && tasks.length > 0 && (
-            <div className="space-y-2" ref={taskListRef}
-              onTouchMove={(e) => handleTouchMove(e, taskListRef)}
-              onTouchEnd={() => handleTouchEnd(tasks)}
-            >
-              {visibleTasks.map((task: any, idx: number) => (
-                <div
-                  key={task.id}
-                  className={cn("relative transition-opacity",
-                    (dragIndex === idx || touchDragActive === idx) ? "opacity-40" :
-                    (dragOverIndex === idx || touchDragOver === idx) ? "ring-1 ring-primary/40 rounded-xl" : "")}
-                  draggable={!task.done}
-                  onDragStart={() => setDragIndex(idx)}
-                  onDragOver={(e) => { e.preventDefault(); setDragOverIndex(idx); }}
-                  onDragEnd={() => {
-                    if (dragIndex !== null && dragOverIndex !== null && dragIndex !== dragOverIndex) {
-                      const reordered = [...tasks];
-                      const [moved] = reordered.splice(dragIndex, 1);
-                      reordered.splice(dragOverIndex, 0, moved);
-                      updateTasks.mutate({ criticalTasks: reordered });
-                    }
-                    setDragIndex(null);
-                    setDragOverIndex(null);
-                  }}
-                >
-                  {/* Grip handle — visible on mobile for touch reorder */}
-                  {!task.done && (
-                    <div
-                      className="absolute left-0 top-0 bottom-0 w-7 flex items-center justify-center z-10 touch-none cursor-grab active:cursor-grabbing md:hidden"
-                      onTouchStart={(e) => { e.stopPropagation(); handleTouchStart(idx); }}
-                      style={{ color: "oklch(0.55 0.01 270)" }}
-                    >
-                      <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor">
-                        <rect x="2" y="2" width="10" height="2" rx="1"/>
-                        <rect x="2" y="6" width="10" height="2" rx="1"/>
-                        <rect x="2" y="10" width="10" height="2" rx="1"/>
-                      </svg>
-                    </div>
-                  )}
-                  <div className={cn(!task.done ? "pl-7 md:pl-0" : "")}>
-                  {editingTaskId === task.id ? (
-                    <div className="flex items-center gap-2 px-3 py-2 rounded-xl border border-primary/40 bg-card">
-                      <input
-                        autoFocus
-                        value={editingTaskTitle}
-                        onChange={(e) => setEditingTaskTitle(e.target.value)}
-                        onKeyDown={(e) => { if (e.key === "Enter") handleEditSave(); if (e.key === "Escape") { setEditingTaskId(null); setEditingTaskTitle(""); } }}
-                        onBlur={handleEditSave}
-                        className="flex-1 bg-transparent text-sm outline-none text-foreground"
-                        maxLength={300}
-                      />
-                      <button onClick={handleEditSave} className="text-xs text-primary shrink-0">Save</button>
-                    </div>
-                  ) : (
-                  <TaskItem
-                    task={task}
-                    onComplete={completeTask}
-                    onUncomplete={uncompleteTask}
-                    onUnstick={(t) => setUnstickTask(t)}
-                    onEdit={handleEditTask}
-                    onRemove={handleRemoveTask}
-                    onPushToTomorrow={handlePushToTomorrow}
-                    pendingUndo={pendingUndoTaskIds.has(task.id)}
-                  />
-                  )}
-                  </div>
-                  {getCarryoverCount(task) >= 2 && (
-                    <div className="absolute -top-1 -right-1 flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/40 border border-amber-300 dark:border-amber-700">
-                      <RotateCcw className="w-2.5 h-2.5 text-amber-600 dark:text-amber-400" />
-                      <span className="text-xs font-medium text-amber-700 dark:text-amber-300">{getCarryoverCount(task)}×</span>
-                    </div>
-                  )}
-                </div>
-              ))}
-              {hiddenTaskCount > 0 && (
-                <p className="text-sm text-muted-foreground/50 text-center py-1.5">
-                  {hiddenTaskCount} more task{hiddenTaskCount > 1 ? "s" : ""} held back — {capacityLevel === "low" ? "one thing today" : "focus on these first"}
-                </p>
-              )}
-              {/* Add task input — full-width two-line layout */}
-              {addingTask && (
-                <div className="rounded-xl border border-primary/40 bg-card overflow-hidden">
-                  {/* Row 1: circle + full-width input */}
-                  <div className="flex items-center gap-3 px-3 pt-2.5 pb-1">
-                    <div className="shrink-0 w-5 h-5 rounded-full border-2 border-foreground/20" />
-                    <input
-                      ref={newTaskInputRef}
-                      value={newTaskTitle}
-                      onChange={(e) => setNewTaskTitle(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") { handleAddTask(); }
-                        if (e.key === "Escape") { setAddingTask(false); setNewTaskTitle(""); }
-                      }}
-                      placeholder="What needs to happen today?"
-                      className="flex-1 min-w-0 bg-transparent text-sm outline-none text-foreground placeholder:text-muted-foreground/40"
-                      maxLength={300}
-                    />
-                  </div>
-                  {/* Row 2: hint left, actions right */}
-                  <div className="flex items-center justify-between px-3 pb-2.5">
-                    <span className="text-xs text-muted-foreground/35 select-none hidden sm:inline">↵ to add · esc to cancel</span>
-                    <span className="text-xs text-muted-foreground/35 select-none sm:hidden">Tap Add when done</span>
-                    <div className="flex items-center gap-3">
-                      <button
-                        onClick={() => { setAddingTask(false); setNewTaskTitle(""); }}
-                        className="text-sm py-1 px-2 text-muted-foreground/50 hover:text-muted-foreground/80 transition-colors"
-                      >Cancel</button>
-                      <button
-                        onClick={handleAddTask}
-                        className="text-sm py-1 px-3 font-medium text-primary hover:text-primary/80 transition-colors"
-                      >Add →</button>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-          {/* Empty state — no tasks yet */}
-          {!allTasksDone && tasks.length === 0 && (
-            <div className="space-y-2">
-              {addingTask ? (
-                <div className="rounded-xl border border-primary/40 bg-card overflow-hidden">
-                  <div className="flex items-center gap-3 px-3 pt-2.5 pb-1">
-                    <div className="shrink-0 w-5 h-5 rounded-full border-2 border-foreground/20" />
-                    <input
-                      ref={newTaskInputRef}
-                      value={newTaskTitle}
-                      onChange={(e) => setNewTaskTitle(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") { handleAddTask(); }
-                        if (e.key === "Escape") { setAddingTask(false); setNewTaskTitle(""); }
-                      }}
-                      placeholder="What needs to happen today?"
-                      className="flex-1 min-w-0 bg-transparent text-sm outline-none text-foreground placeholder:text-muted-foreground/40"
-                      maxLength={300}
-                    />
-                  </div>
-                  <div className="flex items-center justify-between px-3 pb-2.5">
-                    <span className="text-xs text-muted-foreground/35 select-none hidden sm:inline">↵ to add · esc to cancel</span>
-                    <span className="text-xs text-muted-foreground/35 select-none sm:hidden">Tap Add when done</span>
-                    <div className="flex items-center gap-3">
-                      <button
-                        onClick={() => { setAddingTask(false); setNewTaskTitle(""); }}
-                        className="text-sm py-1 px-2 text-muted-foreground/50 hover:text-muted-foreground/80 transition-colors"
-                      >Cancel</button>
-                      <button
-                        onClick={handleAddTask}
-                        className="text-sm py-1 px-3 font-medium text-primary hover:text-primary/80 transition-colors"
-                      >Add →</button>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  <button
-                    onClick={() => setAddingTask(true)}
-                    className="w-full flex items-center gap-3 px-3 py-3 rounded-xl border border-dashed border-foreground/15 text-muted-foreground/50 hover:text-muted-foreground/80 hover:border-foreground/25 transition-colors"
-                  >
-                    <Plus className="w-4 h-4 shrink-0" />
-                    <span className="text-sm">Add a task for today</span>
-                  </button>
-                  <button
-                    onClick={() => navigate("/capture")}
-                    className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl border border-dashed border-foreground/10 text-muted-foreground/35 hover:text-muted-foreground/60 hover:border-foreground/20 transition-colors"
-                  >
-                    <Mic className="w-4 h-4 shrink-0" />
-                    <span className="text-sm">Nothing blocking you? Capture a thought</span>
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
         </div>
-      )}
+        {continuitySourceDate && <p className="text-xs leading-relaxed text-muted-foreground">Your open thread was kept from {format(new Date(`${continuitySourceDate}T12:00:00`), "MMMM d")}. Nothing has been removed.</p>}
+        {addingTask && <div className="space-y-2 rounded-xl border border-primary/40 bg-card p-3">
+          <input ref={newTaskInputRef} aria-label="New task title" value={newTaskTitle} onChange={e => setNewTaskTitle(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !addTaskMutation.isPending) void handleAddTask(); if (e.key === "Escape") setAddingTask(false); }} placeholder="What needs to happen today?" maxLength={300} className="w-full bg-transparent text-sm text-foreground outline-none focus:ring-1 focus:ring-primary rounded px-1 py-2" />
+          <div className="flex justify-end gap-2">
+            <button onClick={() => setAddingTask(false)} className="min-h-9 px-3 text-sm text-muted-foreground">Cancel</button>
+            <button onClick={() => void handleAddTask()} disabled={addTaskMutation.isPending || !newTaskTitle.trim()} className="min-h-9 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-50">{addTaskMutation.isPending ? "Saving…" : "Add task"}</button>
+          </div>
+        </div>}
+        <TodayTaskList tasks={tasks} projects={activeProjects ?? []} highlightTaskId={recentlyAddedTaskId} renderTask={(task: any) => (
+          editingTaskId === task.id ? <div className="space-y-2 rounded-xl border border-primary/40 bg-card p-3">
+            <input autoFocus aria-label="Edit task title" value={editingTaskTitle} onChange={e => setEditingTaskTitle(e.target.value)} onKeyDown={e => { if (e.key === "Enter") void handleEditSave(); if (e.key === "Escape") setEditingTaskId(null); }} maxLength={300} className="w-full rounded bg-transparent px-1 py-2 text-sm text-foreground outline-none focus:ring-1 focus:ring-primary" />
+            <div className="flex justify-end gap-2">
+              <button onClick={() => setEditingTaskId(null)} className="min-h-9 px-3 text-sm text-muted-foreground">Cancel</button>
+              <button onClick={() => void handleEditSave()} disabled={editTaskMutation.isPending || !editingTaskTitle.trim()} className="min-h-9 rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-50">{editTaskMutation.isPending ? "Saving…" : "Save"}</button>
+            </div>
+          </div> : <div>
+            <TaskItem task={task} onComplete={completeTask} onUncomplete={uncompleteTask} onUnstick={setUnstickTask} onEdit={handleEditTask} onRemove={handleRemoveTask} onPushToTomorrow={handlePushToTomorrow} pendingUndo={pendingUndoTaskIds.has(task.id)} onMove={(id, direction) => {
+              const from = tasks.findIndex(t => t.id === id);
+              const to = from + direction;
+              if (from < 0 || to < 0 || to >= tasks.length) return;
+              const reordered = [...tasks];
+              const [moved] = reordered.splice(from, 1);
+              reordered.splice(to, 0, moved);
+              updateTasks.mutate({ criticalTasks: reordered });
+            }} />
+            {!task.done && getCarryoverCount(task) > 0 && <p className="pl-3 pt-1 text-[11px] text-muted-foreground">Carried forward {getCarryoverCount(task)} time{getCarryoverCount(task) === 1 ? "" : "s"}</p>}
+          </div>
+        )} />
+      </section>
 
       {/* ── Next Best Step Engine ──────────────────────────────────────────── */}
-      {nextBestStep && tasks.length > 0 && !allTasksDone && (
+      {isModuleVisible("guidance") && nextBestStep && tasks.length > 0 && !allTasksDone && (
         <div className="p-4 rounded-xl border space-y-2" style={{ borderColor: "oklch(0.68 0.17 155 / 0.25)", background: "oklch(0.68 0.17 155 / 0.05)" }}>
           <div className="flex items-center gap-2">
             <Zap className="w-3.5 h-3.5 text-emerald-500" />
@@ -3190,7 +3002,7 @@ export default function Home() {
       )}
 
       {/* ── Single Focus Mode CTA ───────────────────────────────────────────── */}
-      {tasks.length > 0 && !allTasksDone && (
+      {isModuleVisible("first_step") && tasks.length > 0 && !allTasksDone && (
         <button
           onClick={() => navigate("/focus")}
           className="w-full flex items-center justify-between p-4 rounded-xl bg-primary text-white hover:bg-primary/90 transition-colors group shadow-md shadow-primary/20"
@@ -3479,7 +3291,7 @@ export default function Home() {
       })()}
 
       {/* ── Focus Sessions Today Widget ─────────────────────────────────────── */}
-      {focusTodayStats && focusTodayStats.todaySessions > 0 && (
+      {isModuleVisible("evidence") && focusTodayStats && focusTodayStats.todaySessions > 0 && (
         <a
           href="/focus"
           className="block p-4 rounded-xl border no-underline transition-opacity hover:opacity-90 break-inside-avoid mb-3"
@@ -3494,7 +3306,7 @@ export default function Home() {
       )}
 
       {/* ── Evidence of Movement — promoted first-class bento card (#4) ────── */}
-      {gamStatus?.recentEvents && gamStatus.recentEvents.length > 0 && (
+      {isModuleVisible("evidence") && gamStatus?.recentEvents && gamStatus.recentEvents.length > 0 && (
         <BentoCard
           className="break-inside-avoid mb-3"
           icon={<Zap className="w-3.5 h-3.5" />}

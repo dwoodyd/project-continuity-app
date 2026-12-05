@@ -7,6 +7,50 @@ import {
 } from "../db";
 import { protectedProcedure, router } from "../_core/trpc";
 import { TRPCError } from "@trpc/server";
+import {
+  jsonObject, mergeNavigationLayout, normalizeNavigationLayout,
+} from "../../shared/navigationLayout";
+
+const navigationExpandedSchema = z.object({
+  work: z.boolean().optional(),
+  reflect: z.boolean().optional(),
+  vault: z.boolean().optional(),
+  more: z.boolean().optional(),
+  admin: z.boolean().optional(),
+}).strict().refine((value) => Object.values(value).some((expanded) => typeof expanded === "boolean"), "Choose a navigation group.");
+
+// Serialize writes sharing this JSON column so a dashboard save cannot erase a
+// simultaneous sidebar toggle. Entries are released after the final member write.
+const presentationWrites = new Map<number, Promise<unknown>>();
+async function writePresentationLayout(
+  memberId: number,
+  merge: (current: Record<string, unknown>) => Record<string, unknown>,
+) {
+  const previous = presentationWrites.get(memberId) ?? Promise.resolve();
+  const write = previous.catch(() => undefined).then(async () => {
+    const existing = await getUserProfile(memberId);
+    const next = merge(jsonObject(existing?.dashboardLayout));
+    const dashboardLayout = JSON.stringify(next);
+    if (existing) await updateUserProfile(memberId, { dashboardLayout });
+    else await upsertUserProfile({ userId: memberId, dashboardLayout });
+    const saved = await getUserProfile(memberId);
+    // The db helpers can silently no-op when the database is unavailable.
+    // Never claim a durable preference was saved without reading it back.
+    if (saved?.userId !== memberId || JSON.stringify(jsonObject(saved.dashboardLayout)) !== dashboardLayout) {
+      throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Your layout could not be saved. Please try again." });
+    }
+    return saved;
+  });
+  presentationWrites.set(memberId, write);
+  try { return await write; }
+  finally { if (presentationWrites.get(memberId) === write) presentationWrites.delete(memberId); }
+}
+
+function requireNavigationMember(memberId: number, authenticatedId: number) {
+  if (memberId !== authenticatedId) {
+    throw new TRPCError({ code: "FORBIDDEN", message: "Navigation preferences belong to the signed-in member." });
+  }
+}
 
 export const settingsRouter = router({
   getProfile: protectedProcedure.query(async ({ ctx }) => {
@@ -177,6 +221,9 @@ export const settingsRouter = router({
     if (!profile?.dashboardLayout) return null;
     try {
       const parsed = JSON.parse(profile.dashboardLayout);
+      // A sidebar-only save is not a dashboard customization. Keep the
+      // dashboard's own defaults until a member actually saves hidden/order.
+      if (!Array.isArray(parsed?.hidden) && !Array.isArray(parsed?.order)) return null;
       return {
         hidden: Array.isArray(parsed.hidden) ? parsed.hidden.filter((key: unknown) => typeof key === "string") : [],
         order: Array.isArray(parsed.order) ? parsed.order.filter((key: unknown) => typeof key === "string") : [],
@@ -192,14 +239,38 @@ export const settingsRouter = router({
       order: z.array(z.string().min(1).max(80)).max(24),
     }))
     .mutation(async ({ ctx, input }) => {
-      const dashboardLayout = JSON.stringify({ hidden: input.hidden, order: input.order });
-      const existing = await getUserProfile(ctx.user.id);
-      if (existing) {
-        await updateUserProfile(ctx.user.id, { dashboardLayout } as any);
-      } else {
-        await upsertUserProfile({ userId: ctx.user.id, dashboardLayout } as any);
-      }
+      await writePresentationLayout(ctx.user.id, (current) => ({
+        ...current, hidden: input.hidden, order: input.order,
+      }));
       return { success: true };
+    }),
+
+  // The member ID is a cache namespace, never authority to read another account.
+  getNavigationLayout: protectedProcedure
+    .input(z.object({ memberId: z.number().int().positive() }).strict())
+    .query(async ({ ctx, input }) => {
+      requireNavigationMember(input.memberId, ctx.user.id);
+      const profile = await getUserProfile(ctx.user.id);
+      return {
+        memberId: ctx.user.id,
+        navigation: normalizeNavigationLayout(jsonObject(profile?.dashboardLayout).navigation),
+      };
+    }),
+
+  updateNavigationLayout: protectedProcedure
+    .input(z.object({
+      memberId: z.number().int().positive(),
+      expanded: navigationExpandedSchema,
+    }).strict())
+    .mutation(async ({ ctx, input }) => {
+      requireNavigationMember(input.memberId, ctx.user.id);
+      const saved = await writePresentationLayout(ctx.user.id, (current) =>
+        mergeNavigationLayout(current, input.expanded),
+      );
+      return {
+        memberId: ctx.user.id,
+        navigation: normalizeNavigationLayout(jsonObject(saved.dashboardLayout).navigation),
+      };
     }),
 
   setOnboardingAbVariant: protectedProcedure

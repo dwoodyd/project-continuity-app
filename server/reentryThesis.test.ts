@@ -8,8 +8,8 @@ describe("re-entry thesis build", () => {
   it("gives uncustomized dashboards a minimal default while preserving saved choices", () => {
     const modules = source("client", "src", "lib", "dashboardModules.ts");
     const settings = source("server", "routers", "settings.ts");
-    expect(modules).toContain('!["first_step", "tasks", "projects", "scratch_pad"].includes(module.key)');
-    expect(modules).toContain("const hidden = savedHidden ?? DEFAULT_DASHBOARD_LAYOUT.hidden");
+    expect(modules).toContain('!["tasks"].includes(module.key)');
+    expect(modules).toContain("savedHidden === null ? DEFAULT_DASHBOARD_LAYOUT.hidden");
     expect(settings).toContain("if (!profile?.dashboardLayout) return null");
     expect(modules).toContain("invitation:");
   });
@@ -20,7 +20,8 @@ describe("re-entry thesis build", () => {
     expect(home).toContain("const reentryModeActive = amnestyData?.needsAmnesty === true && !reentrySurfaceRestored");
     expect(home).toContain("You came back. The work is still here.");
     expect(home).toContain("Just give me one thing");
-    expect(home).toContain("Restore everything");
+    expect(home).toContain("Show full dashboard");
+    expect(home).not.toContain("Restore everything");
     expect(home).toContain("setReentrySurfaceRestored(true)");
   });
 

@@ -48,7 +48,11 @@ describe("iOS Wren media delivery", () => {
         expect(source).toContain('preload="metadata"');
       }
       expect(source).toContain('type="video/mp4"');
-      expect(source).toContain("onError={() => setPosterFailed(true)}");
+      if (relativePath.endsWith("TodayGreetingWren.tsx") || relativePath.endsWith("IntroWrenScene.tsx")) {
+        expect(source).toContain("onError={() => setFailedPoster(posterKey)}");
+      } else {
+        expect(source).toContain("onError={() => setPosterFailed(true)}");
+      }
     }
   });
 

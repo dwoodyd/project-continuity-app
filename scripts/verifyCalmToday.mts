@@ -1,0 +1,134 @@
+import { chromium, expect } from '@playwright/test';
+import { SignJWT } from 'jose';
+import { randomUUID } from 'node:crypto';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { getDb, upsertUser, getUserByOpenId, upsertUserProfile, addDurableTask, createProject, deleteAllUserData, getUserProfile } from '../server/db';
+import { users } from '../drizzle/schema';
+import { eq } from 'drizzle-orm';
+import { COOKIE_NAME } from '../shared/const';
+
+const base = process.env.UX_VERIFY_BASE || 'http://localhost:3001';
+const tag = `UX-ROUNDTRIP-${Date.now()}`;
+const openId = `ux-verification-${randomUUID()}`;
+const out = '/home/ubuntu/continuary-ux-verification';
+await mkdir(out,{recursive:true});
+const localDate = new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+let memberId: number | undefined;
+let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
+const checks: Record<string, unknown> = { tag, base, localDate };
+try {
+  await upsertUser({openId,name:'UX Verification',email:`${openId}@example.invalid`,role:'user',hasRedeemedInvite:true,createdAt:new Date(Date.now()-15*86400000)});
+  const member = await getUserByOpenId(openId);
+  if (!member) throw new Error('Temporary member not created');
+  memberId=member.id;
+  const db=await getDb();
+  if (!db) throw new Error('Database unavailable');
+  await db.update(users).set({hasRedeemedInvite:true,createdAt:new Date(Date.now()-15*86400000)}).where(eq(users.id,memberId));
+  await upsertUserProfile({userId:memberId,createdAt:new Date(Date.now()-15*86400000),timezone:'America/Los_Angeles',onboardingCompleted:true,aiConsentGiven:true,firstEngagementInviteSeen:true,seenAbout:true});
+  const projectId = await createProject({userId:memberId,title:'UX Project Alpha',status:'active',nextStep:'Make one clear move'});
+  for (let i=0;i<7;i++) await addDurableTask({userId:memberId,planDate:localDate,scheduledDate:localDate,projection:'today',origin:'ux.temporary_fixture',task:{id:`${tag}-fixture-${i}`,title:i===1?'Fixture 0.':`Fixture ${i}`,done:false,isUserAdded:true,projectId:i<3?projectId:null}});
+  const cookie = await new SignJWT({openId,appId:process.env.VITE_APP_ID,name:'UX Verification'}).setProtectedHeader({alg:'HS256',typ:'JWT'}).setExpirationTime('1h').setJti(randomUUID()).sign(new TextEncoder().encode(process.env.JWT_SECRET));
+  browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox']});
+  const context = await browser.newContext({viewport:{width:1440,height:1000},timezoneId:'America/Los_Angeles',colorScheme:'dark'});
+  await context.addCookies([{name:COOKIE_NAME,value:cookie,url:base,httpOnly:true,secure:base.startsWith('https'),sameSite:'Lax'}]);
+  await context.addInitScript(()=>{sessionStorage.setItem('trial_banner_dismissed','1');localStorage.setItem('continuary-splash-seen','1');});
+  const page=await context.newPage();
+  page.on('pageerror',err=>{ checks.pageError=err.message; console.log('PAGE ERROR',err.message); });
+  const home = async () => {
+    await page.goto(base,{waitUntil:'domcontentloaded',timeout:60000});
+    const gate=page.getByRole('button',{name:'Show full dashboard',exact:true});
+    await page.getByText("Today's tasks",{exact:true}).waitFor({timeout:30000}).catch(async()=>{if(await gate.isVisible()) await gate.click();});
+    await expect(page.getByTestId('today-task-list')).toBeVisible({timeout:30000});
+  };
+  const expand = async () => {const button=page.getByRole('button',{name:/^Show all \(/}); if(await button.isVisible()) await button.click();};
+  const row = (title:string) => page.locator('[data-task-row]').filter({has:page.getByText(title,{exact:true})});
+  await home();
+  await expect(page.locator('[data-task-row]')).toHaveCount(5);
+  await expect(page.getByRole('heading',{name:'UX Project Alpha',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'2 copies · View copies',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'2 copies · View copies',exact:true}).click();
+  await expect(page.locator('[data-task-row]')).toHaveCount(6);
+  await page.getByRole('button',{name:'2 copies · Hide copies',exact:true}).click();
+  checks.groupingAndCopies=true;
+  // Default-state Add, then an immediate visible readback.
+  await page.getByRole('button',{name:'Add',exact:true}).click();
+  await page.getByRole('textbox',{name:'New task title',exact:true}).fill(tag);
+  await page.getByRole('button',{name:'Add task',exact:true}).click();
+  await expect(row(tag)).toBeVisible({timeout:15000});
+  checks.savedVisibleInShortView=true;
+  await page.reload({waitUntil:'domcontentloaded'});
+  await expect(page.getByTestId('today-task-list')).toBeVisible();
+  await expand();
+  await expect(row(tag)).toBeVisible();
+  checks.saveHardReloadReadback=true;
+  // Expanded-state Task options/edit, with explicit save.
+  await row(tag).getByRole('button',{name:'Task options',exact:true}).click();
+  await page.getByRole('menuitem',{name:'Edit',exact:true}).click();
+  await page.getByRole('textbox',{name:'Edit task title',exact:true}).fill(`${tag}-EDITED`);
+  await page.getByRole('button',{name:'Save',exact:true}).click();
+  await expect(row(`${tag}-EDITED`)).toBeVisible();
+  await page.reload({waitUntil:'domcontentloaded'}); await expect(page.getByTestId('today-task-list')).toBeVisible(); await expand();
+  await expect(row(`${tag}-EDITED`)).toBeVisible(); checks.editHardReloadReadback=true;
+  await row(`${tag}-EDITED`).getByRole('button',{name:'Mark complete',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Completed (1)',exact:true})).toBeVisible({timeout:15000});
+  await page.reload({waitUntil:'domcontentloaded'}); await expect(page.getByTestId('today-task-list')).toBeVisible();
+  await page.getByRole('button',{name:'Completed (1)',exact:true}).click();
+  await expect(row(`${tag}-EDITED`)).toBeVisible(); checks.completionHardReloadReadback=true;
+  await row(`${tag}-EDITED`).getByRole('button',{name:'Mark incomplete',exact:true}).click();
+  await expand(); await expect(row(`${tag}-EDITED`)).toBeVisible();
+  await row(`${tag}-EDITED`).getByRole('button',{name:'Task options',exact:true}).click();
+  await page.getByRole('menuitem',{name:'Archive',exact:true}).click();
+  await expect(row(`${tag}-EDITED`)).toHaveCount(0,{timeout:15000});
+  await page.getByRole('link',{name:'Archive / Restore',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Task Archive',exact:true})).toBeVisible();
+  await page.reload({waitUntil:'domcontentloaded'});
+  const archiveRow=page.locator('article').filter({has:page.getByText(`${tag}-EDITED`,{exact:true})});
+  await expect(archiveRow).toBeVisible(); checks.archiveHardReloadReadback=true;
+  await archiveRow.getByRole('button',{name:'Restore',exact:true}).click();
+  await expect(archiveRow).toHaveCount(0,{timeout:15000});
+  await home(); await expand(); await expect(row(`${tag}-EDITED`)).toBeVisible();
+  await page.reload({waitUntil:'domcontentloaded'}); await expect(page.getByTestId('today-task-list')).toBeVisible(); await expand(); await expect(row(`${tag}-EDITED`)).toBeVisible(); checks.restoreHardReloadReadback=true;
+  // Customize persists and sidebar writes must preserve it.
+  await page.getByRole('button',{name:'Customize dashboard modules',exact:true}).click();
+  const projectsSwitch=page.getByRole('switch',{name:'Add Projects / Current Threads on dashboard',exact:true});
+  await projectsSwitch.click();
+  await expect(page.getByRole('switch',{name:'Hide Projects / Current Threads on dashboard',exact:true})).toHaveAttribute('aria-checked','true');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button',{name:/Expand Work/}).click();
+  await expect(page.locator('aside').getByRole('link',{name:'Projects',exact:true})).toBeVisible();
+  await page.reload({waitUntil:'domcontentloaded'}); await expect(page.getByTestId('today-task-list')).toBeVisible();
+  await expect(page.locator('aside').getByRole('link',{name:'Projects',exact:true})).toBeVisible();
+  const pref=await getUserProfile(memberId);
+  const layout=JSON.parse(pref?.dashboardLayout || '{}');
+  if(layout.hidden.includes('projects') || layout.navigation?.expanded?.work !== true) throw new Error('Persisted preferences were not retained together');
+  checks.dashboardAndSidebarReloadPersistence=true;
+  await page.setViewportSize({width:900,height:1000});
+  await expect(page.getByRole('button',{name:/Collapse Work/})).toBeVisible();
+  await page.getByRole('button',{name:/Collapse Work/}).click();
+  await expect(page.getByRole('button',{name:/Expand Work/})).toBeVisible();
+  checks.iconSidebarExpandControl=true;
+  // Verify actual responsive screen, without claiming a physical phone test.
+  await page.setViewportSize({width:390,height:844}); await page.goto(base,{waitUntil:'domcontentloaded'}); await expect(page.getByTestId('today-task-list')).toBeVisible();
+  await expect(page.locator('[data-task-row]')).toHaveCount(5);
+  await page.screenshot({path:`${out}/mobile-default.png`});
+  checks.mobileOverflow=await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth);
+  if(checks.mobileOverflow) throw new Error('Mobile horizontal overflow');
+  const bottom=page.locator('nav').filter({has:page.getByRole('button',{name:'Capture',exact:true})});
+  await expect(bottom.getByRole('button',{name:'Today',exact:true})).toBeVisible();
+  await expect(bottom.getByRole('button',{name:'Capture',exact:true})).toBeVisible();
+  await expect(bottom.getByRole('button',{name:'Focus',exact:true})).toBeVisible();
+  await expect(bottom.getByRole('button',{name:'Open more navigation',exact:true})).toBeVisible();
+  checks.mobileBottomTabs=['Today','Capture','Focus','More'];
+  checks.realPhoneVerified=false;
+  await writeFile(`${out}/lifecycle-result.json`,JSON.stringify(checks,null,2));
+  console.log(JSON.stringify(checks,null,2));
+} catch(error) {
+  checks.error=String(error);
+  if(browser) {const pages=browser.contexts()[0]?.pages();if(pages?.[0]) {await pages[0].screenshot({path:`${out}/lifecycle-failure.png`}).catch(()=>{});await writeFile(`${out}/lifecycle-failure-text.txt`,await pages[0].locator('body').innerText().catch(()=>''));}}
+  await writeFile(`${out}/lifecycle-result.json`,JSON.stringify(checks,null,2));
+  console.error(error); process.exitCode=1;
+} finally {
+  await browser?.close();
+  if(memberId) {await deleteAllUserData(memberId);console.log('Deleted disposable verification member and its records');}
+}
+process.exit(process.exitCode || 0);

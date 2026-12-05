@@ -44,7 +44,7 @@ import {
   Mic,
   Repeat,
 } from "lucide-react";
-import { useEffect, useState, useCallback, useRef } from "react";
+import { useEffect, useState, useCallback, useRef, useMemo } from "react";
 import { Link, useLocation } from "wouter";
 import { useTheme } from "../contexts/ThemeContext";
 import { IntroContext } from "../contexts/IntroContext";
@@ -65,6 +65,14 @@ import {
 import { CommandPaletteTrigger } from "./CommandPalette";
 import WrenPlayer from "./WrenPlayer";
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "./ui/drawer";
+import {
+  activeNavigationGroup,
+  isNavigationGroupKey,
+  navigationGroupExpanded,
+  normalizeNavigationLayout,
+  type NavigationGroupKey,
+  type NavigationLayout,
+} from "@shared/navigationLayout";
 
 const LAYOUT_STORAGE_KEY = "continuary-layout-mode";
 const TIMEZONE_CAPTURE_SESSION_KEY_PREFIX = "continuary-timezone-capture";
@@ -123,11 +131,19 @@ const ALL_NAV_ITEMS = [
 ] as const;
 
 const NAV_GROUPS = [
-  { key: "today", label: "Today" },
-  { key: "work", label: "Work" },
-  { key: "reflect", label: "Reflect" },
-  { key: "vault", label: "Vault" },
-  { key: "more", label: "More" },
+  { key: "today", label: "Today", icon: Brain },
+  { key: "work", label: "Work", icon: Archive },
+  { key: "reflect", label: "Reflect", icon: Compass },
+  { key: "vault", label: "Vault", icon: BookOpen },
+  { key: "more", label: "More", icon: MoreHorizontal },
+] as const;
+
+const ADMIN_NAV_ITEMS = [
+  { href: "/admin/invites", label: "Invite Codes", icon: Ticket, group: "admin" },
+  { href: "/admin/feedback", label: "Feedback Inbox", icon: MessageSquare, group: "admin" },
+  { href: "/admin/onboarding", label: "Onboarding Funnel", icon: BarChart2, group: "admin" },
+  { href: "/admin/study", label: "Study Tracker", icon: GraduationCap, group: "admin" },
+  { href: "/admin/applications", label: "Applications", icon: ClipboardList, group: "admin" },
 ] as const;
 
 const INTERNAL_PAGE_TITLES: Record<string, string> = {
@@ -266,13 +282,76 @@ export default function AppLayout({ children, onPreviewIntro }: AppLayoutProps) 
   useEffect(() => {
     setMobileNavOpen(false);
   }, [location]);
-  const [navExpanded, setNavExpanded] = useState<Record<string, boolean>>({
-    today: true,
-    work: true,
-    reflect: true,
-    vault: true,
-    more: false,
+  // Explicit member input namespaces the query cache across account switches.
+  // No shared localStorage fallback: the server is the durable source of truth.
+  const navigationInput = useMemo(() => ({ memberId: user?.id ?? 0 }), [user?.id]);
+  const { data: savedNavigation } = trpc.settings.getNavigationLayout.useQuery(navigationInput, {
+    enabled: isAuthenticated && !!user?.id,
+    staleTime: 60_000,
   });
+  const saveNavigation = trpc.settings.updateNavigationLayout.useMutation({ retry: false });
+  type ExpandedPatch = Partial<NavigationLayout["expanded"]>;
+  const [navOptimistic, setNavOptimistic] = useState<{ memberId: number; expanded: ExpandedPatch } | null>(null);
+  const [navRouteOverrides, setNavRouteOverrides] = useState<{ memberId: number; location: string; expanded: ExpandedPatch } | null>(null);
+  const navigationMemberRef = useRef(user?.id);
+  const navigationVersionRef = useRef(0);
+  const navigationWriteRef = useRef<Promise<void>>(Promise.resolve());
+  useEffect(() => {
+    navigationMemberRef.current = user?.id;
+    navigationVersionRef.current += 1;
+    setNavOptimistic(null);
+    setNavRouteOverrides(null);
+  }, [user?.id]);
+  // Re-entering a nested route may reveal its group; a manual collapse must win
+  // for the current visit instead of being forced open on every render.
+  useEffect(() => { setNavRouteOverrides(null); }, [location]);
+  const navigationLayout = normalizeNavigationLayout(
+    savedNavigation && savedNavigation.memberId === user?.id ? savedNavigation.navigation : null,
+  );
+  if (navOptimistic && navOptimistic.memberId === user?.id) {
+    navigationLayout.expanded = { ...navigationLayout.expanded, ...navOptimistic.expanded };
+  }
+  const activeGroup = activeNavigationGroup(location, [...ALL_NAV_ITEMS, ...ADMIN_NAV_ITEMS]);
+  const routeOverrides = navRouteOverrides && navRouteOverrides.memberId === user?.id && navRouteOverrides.location === location
+    ? navRouteOverrides.expanded : {};
+  const isGroupExpanded = (key: NavigationGroupKey) =>
+    navigationGroupExpanded(key, navigationLayout, activeGroup, routeOverrides);
+  const toggleNavigationGroup = (key: NavigationGroupKey) => {
+    const memberId = user?.id;
+    if (!memberId) return;
+    const expanded = !isGroupExpanded(key);
+    const version = ++navigationVersionRef.current;
+    setNavOptimistic((current) => ({
+      memberId, expanded: { ...(current?.memberId === memberId ? current.expanded : {}), [key]: expanded },
+    }));
+    setNavRouteOverrides((current) => ({
+      memberId, location,
+      expanded: { ...(current?.memberId === memberId && current.location === location ? current.expanded : {}), [key]: expanded },
+    }));
+    // Preserve click order without disabling the buttons during a save. Never
+    // send a queued write after switching to a different authenticated member.
+    navigationWriteRef.current = navigationWriteRef.current.catch(() => undefined).then(async () => {
+      if (navigationMemberRef.current !== memberId) return;
+      try {
+        await utils.settings.getNavigationLayout.cancel({ memberId });
+        if (navigationMemberRef.current !== memberId) return;
+        const saved = await saveNavigation.mutateAsync({ memberId, expanded: { [key]: expanded } });
+        utils.settings.getNavigationLayout.setData({ memberId }, saved);
+        if (navigationMemberRef.current === memberId && navigationVersionRef.current === version) {
+          setNavOptimistic(null);
+        }
+      } catch {
+        if (navigationMemberRef.current === memberId) {
+          notify.error("Navigation preference could not be saved. Please try again.");
+          if (navigationVersionRef.current === version) {
+            setNavOptimistic(null);
+            setNavRouteOverrides(null);
+            void utils.settings.getNavigationLayout.invalidate({ memberId });
+          }
+        }
+      }
+    });
+  };
   // Persist amnesty-dismissed flag in sessionStorage so a page refresh within the same
   // browser session doesn't force the user through the re-entry screen again.
   const [amnestyDismissed, setAmnestyDismissed] = useState<boolean>(() => {
@@ -390,7 +469,7 @@ export default function AppLayout({ children, onPreviewIntro }: AppLayoutProps) 
     profile?.createdAt && Date.now() - new Date(profile.createdAt).getTime() < DAY_ONE_DURATION_MS,
   );
   const visibleNavGroups = isDayOne
-    ? [{ key: "getting-started", label: "Getting started", items: DAY_ONE_NAV_ITEMS }]
+    ? [{ key: "getting-started", label: "Getting started", icon: Brain, items: DAY_ONE_NAV_ITEMS }]
     : NAV_GROUPS.map((group) => ({
         ...group,
         items: ALL_NAV_ITEMS.filter((item) => item.group === group.key),
@@ -742,22 +821,30 @@ export default function AppLayout({ children, onPreviewIntro }: AppLayoutProps) 
           {/* Grouped navigation keeps the first scan calm; ⌘K still reaches every destination. */}
           <nav className="flex-1 px-1 lg:px-2 py-3 space-y-2" aria-label="Primary navigation">
             {visibleNavGroups.map((group) => {
-              const hasActiveItem = group.items.some((item) => isActive(item.href));
-              const expanded = navExpanded[group.key] || hasActiveItem;
+              const groupKey = isNavigationGroupKey(group.key) ? group.key : null;
+              const expanded = groupKey ? isGroupExpanded(groupKey) : true;
+              const GroupIcon = group.icon;
               return (
                 <section key={group.key} className="space-y-0.5">
+                  {groupKey ? (
                   <button
                     type="button"
-                    onClick={() => setNavExpanded((current) => ({ ...current, [group.key]: !expanded }))}
-                    className="hidden lg:flex w-full items-center justify-between px-3 py-1.5 text-[10px] font-semibold uppercase tracking-widest text-left transition-colors"
-                    style={{ color: "var(--muted-foreground)" }}
+                    onClick={() => toggleNavigationGroup(groupKey)}
+                    className="flex w-full min-h-9 items-center justify-center lg:justify-between gap-1 px-1 lg:px-3 py-1.5 rounded-lg text-[10px] font-semibold uppercase tracking-widest text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    style={{ color: groupKey === activeGroup ? "var(--accent-tint-text)" : "var(--muted-foreground)" }}
+                    title={`${expanded ? "Collapse" : "Expand"} ${group.label}`}
+                    aria-label={`${expanded ? "Collapse" : "Expand"} ${group.label}`}
                     aria-expanded={expanded}
                     aria-controls={`nav-group-${group.key}`}
                   >
-                    {group.label}
-                    <ChevronRight className={cn("w-3 h-3 transition-transform", expanded && "rotate-90")} aria-hidden="true" />
+                    <GroupIcon className="w-4 h-4 lg:hidden shrink-0" aria-hidden="true" />
+                    <span className="hidden lg:block">{group.label}</span>
+                    <ChevronRight className={cn("w-3 h-3 shrink-0 transition-transform motion-reduce:transition-none", expanded && "rotate-90")} aria-hidden="true" />
                   </button>
-                  <div id={`nav-group-${group.key}`} className={cn(!expanded && "hidden lg:hidden")}>
+                  ) : (
+                    <p className="hidden lg:block px-3 py-1.5 text-[10px] font-semibold uppercase tracking-widest" style={{ color: "var(--muted-foreground)" }}>{group.label}</p>
+                  )}
+                  <div id={`nav-group-${group.key}`} hidden={!expanded}>
                     {group.items.map(({ href, label, icon: Icon }) => {
                       const active = isActive(href);
                       return (
@@ -765,6 +852,8 @@ export default function AppLayout({ children, onPreviewIntro }: AppLayoutProps) 
                           key={href}
                           href={href}
                           title={label}
+                          aria-label={label}
+                          aria-current={active ? "page" : undefined}
                           className="flex items-center justify-center lg:justify-start gap-3 px-2 lg:px-3 py-2.5 rounded-xl text-sm transition-all duration-150 group"
                           style={active
                             ? { background: "var(--brand-muted)", color: "var(--accent-tint-text)", fontWeight: 600 }
@@ -801,64 +890,40 @@ export default function AppLayout({ children, onPreviewIntro }: AppLayoutProps) 
 
             {/* Admin-only section */}
             {user?.role === "admin" && (
-              <>
-                <p className="px-3 py-1.5 mt-3 text-[10px] font-semibold text-amber-400/40 uppercase tracking-widest">Admin</p>
-                <Link
-                  href="/admin/invites"
-                  className={cn(
-                    "flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all duration-150 group",
-                    isActive("/admin/invites") ? "bg-amber-400/15 text-amber-400 font-medium" : "text-white/55 hover:text-white/90 hover:bg-white/[0.07]"
-                  )}
+              <section className="space-y-0.5">
+                <button
+                  type="button"
+                  onClick={() => toggleNavigationGroup("admin")}
+                  className="flex w-full min-h-9 items-center justify-center lg:justify-between gap-1 px-1 lg:px-3 py-1.5 rounded-lg text-[10px] font-semibold uppercase tracking-widest focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  style={{ color: "var(--accent-tint-text)" }}
+                  title={`${isGroupExpanded("admin") ? "Collapse" : "Expand"} Admin`}
+                  aria-label={`${isGroupExpanded("admin") ? "Collapse" : "Expand"} Admin`}
+                  aria-expanded={isGroupExpanded("admin")}
+                  aria-controls="nav-group-admin"
                 >
-                  <Ticket className={cn("w-4 h-4 shrink-0", isActive("/admin/invites") ? "text-amber-400" : "text-white/40 group-hover:text-white/70")} />
-                  <span>Invite Codes</span>
-                  {isActive("/admin/invites") && <span className="ml-auto w-1.5 h-1.5 rounded-full bg-amber-400" />}
-                </Link>
-                <Link
-                  href="/admin/feedback"
-                  className={cn(
-                    "flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all duration-150 group",
-                    isActive("/admin/feedback") ? "bg-amber-400/15 text-amber-400 font-medium" : "text-white/55 hover:text-white/90 hover:bg-white/[0.07]"
-                  )}
-                >
-                  <MessageSquare className={cn("w-4 h-4 shrink-0", isActive("/admin/feedback") ? "text-amber-400" : "text-white/40 group-hover:text-white/70")} />
-                  <span>Feedback Inbox</span>
-                  {isActive("/admin/feedback") && <span className="ml-auto w-1.5 h-1.5 rounded-full bg-amber-400" />}
-                </Link>
-                <Link
-                  href="/admin/onboarding"
-                  className={cn(
-                    "flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all duration-150 group",
-                    isActive("/admin/onboarding") ? "bg-amber-400/15 text-amber-400 font-medium" : "text-white/55 hover:text-white/90 hover:bg-white/[0.07]"
-                  )}
-                >
-                  <BarChart2 className={cn("w-4 h-4 shrink-0", isActive("/admin/onboarding") ? "text-amber-400" : "text-white/40 group-hover:text-white/70")} />
-                  <span>Onboarding Funnel</span>
-                  {isActive("/admin/onboarding") && <span className="ml-auto w-1.5 h-1.5 rounded-full bg-amber-400" />}
-                </Link>
-                <Link
-                  href="/admin/study"
-                  className={cn(
-                    "flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all duration-150 group",
-                    isActive("/admin/study") ? "bg-amber-400/15 text-amber-400 font-medium" : "text-white/55 hover:text-white/90 hover:bg-white/[0.07]"
-                  )}
-                >
-                  <GraduationCap className={cn("w-4 h-4 shrink-0", isActive("/admin/study") ? "text-amber-400" : "text-white/40 group-hover:text-white/70")} />
-                  <span>Study Tracker</span>
-                  {isActive("/admin/study") && <span className="ml-auto w-1.5 h-1.5 rounded-full bg-amber-400" />}
-                </Link>
-                <Link
-                  href="/admin/applications"
-                  className={cn(
-                    "flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-all duration-150 group",
-                    isActive("/admin/applications") ? "bg-amber-400/15 text-amber-400 font-medium" : "text-white/55 hover:text-white/90 hover:bg-white/[0.07]"
-                  )}
-                >
-                  <ClipboardList className={cn("w-4 h-4 shrink-0", isActive("/admin/applications") ? "text-amber-400" : "text-white/40 group-hover:text-white/70")} />
-                  <span>Applications</span>
-                  {isActive("/admin/applications") && <span className="ml-auto w-1.5 h-1.5 rounded-full bg-amber-400" />}
-                </Link>
-              </>
+                  <Settings className="w-4 h-4 lg:hidden shrink-0" aria-hidden="true" />
+                  <span className="hidden lg:block">Admin</span>
+                  <ChevronRight className={cn("w-3 h-3 shrink-0 transition-transform motion-reduce:transition-none", isGroupExpanded("admin") && "rotate-90")} aria-hidden="true" />
+                </button>
+                <div id="nav-group-admin" hidden={!isGroupExpanded("admin")}>
+                  {ADMIN_NAV_ITEMS.map(({ href, label, icon: Icon }) => (
+                    <Link
+                      key={href}
+                      href={href}
+                      title={label}
+                      aria-label={label}
+                      aria-current={isActive(href) ? "page" : undefined}
+                      className="flex items-center justify-center lg:justify-start gap-3 px-2 lg:px-3 py-2.5 rounded-xl text-sm transition-all duration-150"
+                      style={isActive(href)
+                        ? { background: "var(--brand-muted)", color: "var(--accent-tint-text)", fontWeight: 600 }
+                        : { color: "var(--sidebar-foreground)" }}
+                    >
+                      <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <span className="hidden lg:block">{label}</span>
+                    </Link>
+                  ))}
+                </div>
+              </section>
             )}
           </nav>
 
@@ -1160,7 +1225,7 @@ export default function AppLayout({ children, onPreviewIntro }: AppLayoutProps) 
               </button>
             </DrawerHeader>
             <nav className="flex-1 px-3 py-4 space-y-5" aria-label="All navigation">
-              {visibleNavGroups.map((group) => {
+              {[...visibleNavGroups, ...(user?.role === "admin" ? [{ key: "admin", label: "Admin", icon: Settings, items: ADMIN_NAV_ITEMS }] : [])].map((group) => {
                 return (
                   <section key={group.key}>
                     <p className="px-2 pb-1.5 text-[10px] font-semibold uppercase tracking-widest" style={{ color: "var(--muted-foreground)" }}>{group.label}</p>

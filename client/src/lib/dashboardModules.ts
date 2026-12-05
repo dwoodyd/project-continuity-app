@@ -10,7 +10,11 @@ export type DashboardModuleKey =
   | "knowledge_graph"
   | "pattern_detected"
   | "recent_decisions"
-  | "mode";
+  | "mode"
+  | "threshold"
+  | "guidance"
+  | "evidence"
+  | "ideas";
 
 export type DashboardModuleDefinition = {
   key: DashboardModuleKey;
@@ -21,6 +25,10 @@ export type DashboardModuleDefinition = {
 };
 
 export const DASHBOARD_MODULES: DashboardModuleDefinition[] = [
+  { key: "threshold", label: "Threshold / Carryover", invitation: "Want help with something that keeps waiting?", tier: "opt_in", defaultOrder: 170 },
+  { key: "guidance", label: "Guidance / Next Best Step", invitation: "Want a little context for your next move?", tier: "opt_in", defaultOrder: 180 },
+  { key: "evidence", label: "Evidence of Movement", invitation: "Want to see what moved today?", tier: "opt_in", defaultOrder: 190 },
+  { key: "ideas", label: "Waiting Ideas", invitation: "Want a quiet link to your unprocessed ideas?", tier: "opt_in", defaultOrder: 200 },
   { key: "daily_rhythm", label: "Daily Rhythm", invitation: "Want a lighter morning reset?", tier: "opt_in", defaultOrder: 5 },
   { key: "first_step", label: "Start Here", invitation: "Want one clear place to begin?", tier: "secondary", defaultOrder: 10 },
   { key: "tasks", label: "Today's Tasks", invitation: "Want to hold today’s tasks in view?", tier: "secondary", defaultOrder: 20 },
@@ -42,7 +50,7 @@ export type DashboardLayoutPreference = {
 
 export const DEFAULT_DASHBOARD_LAYOUT: DashboardLayoutPreference = {
   hidden: DASHBOARD_MODULES
-    .filter((module) => !["first_step", "tasks", "projects", "scratch_pad"].includes(module.key))
+    .filter((module) => !["tasks"].includes(module.key))
     .map((module) => module.key),
   order: DASHBOARD_MODULES.map((module) => module.key),
 };
@@ -57,7 +65,8 @@ export function normalizeDashboardLayout(layout?: Partial<DashboardLayoutPrefere
     : null;
   // A stored layout represents an existing member’s deliberate choices. New
   // accounts have no saved layout and receive the quieter progressive default.
-  const hidden = savedHidden ?? DEFAULT_DASHBOARD_LAYOUT.hidden;
+  const newKeys = (["threshold", "guidance", "evidence", "ideas"] as DashboardModuleKey[]).filter(key => !suppliedOrder.includes(key));
+  const hidden = savedHidden === null ? DEFAULT_DASHBOARD_LAYOUT.hidden : Array.from(new Set([...savedHidden, ...newKeys]));
   return { hidden, order };
 }
 

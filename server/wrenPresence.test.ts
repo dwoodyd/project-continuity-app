@@ -113,7 +113,7 @@ describe("Wren presence and distinct clean media", () => {
     const player = source("client/src/components/WrenPlayer.tsx");
 
     expect(greeting).toContain("poster={WREN_STILLS[fallbackStill]}");
-    expect(greeting).toContain("onError={() => setVideoFailed(true)}");
+    expect(greeting).toContain("onError={media.onError}");
     expect(greeting).toContain("object-cover mix-blend-screen");
     expect(greeting).toContain("autoPlay");
     expect(greeting).toContain("loop");
