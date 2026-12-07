@@ -2621,6 +2621,8 @@ export async function getFocusResumePointContext(userId: number) {
       ? { hardDate: nearestHardDate.hardDate!, hardDateLabel: nearestHardDate.hardDateLabel, title: nearestHardDate.title }
       : null,
     choices: Array.from(selectedByCategory.values()).map((thread) => ({
+      id: thread.id,
+      slug: thread.slug,
       category: thread.category,
       title: thread.title,
       nextAction: thread.nextAction,

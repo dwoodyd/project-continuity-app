@@ -14,6 +14,7 @@ import { ShareEvidenceModal } from "@/components/ShareEvidenceModal";
 import { ActivityHeatmap } from "@/components/ActivityHeatmap";
 import { useAiConsentGate } from "@/hooks/useAiConsentGate";
 import { UpgradeNudge } from "@/components/UpgradeNudge";
+import { ResumeDecisionEvidence } from "@/components/ResumeDecisionEvidence";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -363,6 +364,8 @@ export default function EvidenceLogPage() {
           </p>
           <ActivityHeatmap />
         </div>
+
+        <ResumeDecisionEvidence />
 
         {/* Selected monthly record */}
         <div className="space-y-3">

@@ -23,6 +23,7 @@ import {
 } from "../threads";
 import { protectedProcedure, router } from "../_core/trpc";
 import { listMcpConnectionsForUser, revokeMcpConnectionForUser } from "../mcpServer";
+import { decisionHistorySchema, getDecisionHistory, startFromDecision, startFromDecisionSchema } from "../resumeDecision";
 
 const categorySchema = z.enum(THREAD_CATEGORIES);
 const writeSchema = z.object({
@@ -65,6 +66,14 @@ export const threadsRouter = router({
   list: protectedProcedure.query(async ({ ctx }) => listThreads(ctx.user.id)),
 
   getFocusContext: protectedProcedure.query(async ({ ctx }) => getFocusResumePointContext(ctx.user.id)),
+
+  startFromDecision: protectedProcedure
+    .input(startFromDecisionSchema)
+    .mutation(async ({ ctx, input }) => startFromDecision(ctx.user.id, input)),
+
+  getDecisionHistory: protectedProcedure
+    .input(decisionHistorySchema)
+    .query(async ({ ctx, input }) => getDecisionHistory(ctx.user.id, input)),
 
   create: protectedProcedure
     .input(z.object({

@@ -354,6 +354,11 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+  /* This suggestion is an immediate reveal, not even a shortened animation. */
+  [data-resume-pick] {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 /* User-controlled accessibility presentation preferences. */

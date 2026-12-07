@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, Check, ChevronLeft, Pause, Pencil, Plus, Save } from "lucide-react";
 import { useMemo, useState, type Dispatch, type SetStateAction } from "react";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -19,6 +19,8 @@ function dateLabel(value: string | null, fallback: string | null) {
 
 export default function ResumePointPage() {
   const [, navigate] = useLocation();
+  const search = useSearch();
+  const selectedSlug = new URLSearchParams(search).get("thread");
   const utils = trpc.useUtils();
   const { data: threads, isLoading } = trpc.threads.list.useQuery();
   const [createOpen, setCreateOpen] = useState(false);
@@ -38,6 +40,7 @@ export default function ResumePointPage() {
 
   const visible = useMemo(() => threads?.filter((thread) => !thread.parked) ?? [], [threads]);
   const parked = useMemo(() => threads?.filter((thread) => thread.parked) ?? [], [threads]);
+  const shownThreads = selectedSlug ? visible.filter(thread => thread.slug === selectedSlug) : visible;
   const openEdit = (thread: NonNullable<typeof threads>[number]) => {
     setEditingSlug(thread.slug);
     setEditDraft({
@@ -69,32 +72,37 @@ export default function ResumePointPage() {
 
   return (
     <main className="mx-auto w-full max-w-3xl space-y-6 px-4 py-6" id="main-content">
-      <button onClick={() => navigate("/")} className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"><ChevronLeft className="h-3.5 w-3.5" />Today</button>
+      <div className="flex items-center justify-between gap-3">
+        <button onClick={() => navigate("/")} className="inline-flex min-h-9 items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"><ChevronLeft className="h-3.5 w-3.5" />Today</button>
+        {selectedSlug && <a href="/resume-point" className="inline-flex min-h-9 items-center text-xs font-medium text-primary hover:underline">All threads</a>}
+      </div>
       <header className="space-y-2">
         <p className="text-xs font-semibold uppercase tracking-[0.16em]" style={{ color: "var(--accent-tint-text)" }}>Reflect</p>
         <h1 className="font-brand text-3xl font-semibold text-foreground">Resume Point</h1>
         <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">A small, factual place to leave the thread: where it stands, the one next action, and any date that cannot move.</p>
       </header>
 
-      <div className="rounded-2xl border border-border bg-card p-4">
+      {!selectedSlug && <div className="rounded-2xl border border-border bg-card p-4">
         <div className="flex items-center justify-between gap-3">
           <div><p className="font-medium text-foreground">Start a thread</p><p className="mt-1 text-xs text-muted-foreground">Keep the next action to one movable thing.</p></div>
           <Button size="sm" onClick={() => setCreateOpen((open) => !open)}><Plus className="mr-1.5 h-3.5 w-3.5" />{createOpen ? "Close" : "Add"}</Button>
         </div>
         {createOpen && <ThreadForm draft={draft} setDraft={setDraft} submitLabel="Save Resume Point" pending={create.isPending} onSubmit={() => create.mutate({ title: draft.title, state: draft.state, nextAction: draft.nextAction, category: draft.category, hardDate: draft.hardDate || null, hardDateLabel: draft.hardDateLabel || null })} />}
-      </div>
+      </div>}
 
-      {isLoading ? <p className="text-sm text-muted-foreground">Opening your Resume Point…</p> : visible.length === 0 && parked.length === 0 ? (
+      {isLoading ? <p className="text-sm text-muted-foreground">Opening your Resume Point…</p> : selectedSlug && shownThreads.length === 0 ? (
+        <p className="rounded-xl border border-border p-4 text-sm text-muted-foreground">This thread is not currently open. It may be parked. <a href="/resume-point" className="text-primary hover:underline">Open all threads</a> to find it.</p>
+      ) : visible.length === 0 && parked.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border p-6 text-sm leading-relaxed text-muted-foreground">Nothing is being held here yet. Add a thread when you want a clear place to come back to.</div>
       ) : (
-        <section className="space-y-3" aria-label="Open Resume Points">
-          {visible.map((thread, index) => (
-            <ThreadCard key={thread.id} thread={thread} editing={editingSlug === thread.slug} draft={editDraft} setDraft={setEditDraft} onEdit={() => openEdit(thread)} onCancel={() => setEditingSlug(null)} onSave={() => saveEdit(thread)} pending={update.isPending} onPark={() => update.mutate({ slug: thread.slug, expectedVersion: thread.version, changes: { parked: true } })} onMoveUp={() => move(thread, -1)} onMoveDown={() => move(thread, 1)} first={index === 0} last={index === visible.length - 1} />
+        <section className="space-y-3" aria-label={selectedSlug ? "Selected Resume Point" : "Open Resume Points"} data-selected-thread={selectedSlug ?? undefined}>
+          {shownThreads.map((thread, index) => (
+            <ThreadCard key={thread.id} thread={thread} editing={editingSlug === thread.slug} draft={editDraft} setDraft={setEditDraft} onEdit={() => openEdit(thread)} onCancel={() => setEditingSlug(null)} onSave={() => saveEdit(thread)} pending={update.isPending} onPark={() => update.mutate({ slug: thread.slug, expectedVersion: thread.version, changes: { parked: true } })} onMoveUp={() => move(thread, -1)} onMoveDown={() => move(thread, 1)} first={index === 0} last={index === shownThreads.length - 1} />
           ))}
         </section>
       )}
 
-      {parked.length > 0 && <section className="space-y-2"><h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Parked</h2>{parked.map((thread) => <div key={thread.id} className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/20 p-3"><div className="min-w-0"><p className="truncate text-sm font-medium text-foreground">{thread.title}</p><p className="truncate text-xs text-muted-foreground">{thread.nextAction || "No next action held"}</p></div><button onClick={() => update.mutate({ slug: thread.slug, expectedVersion: thread.version, changes: { parked: false } })} className="shrink-0 text-xs font-medium hover:underline" style={{ color: "var(--accent-tint-text)" }}>Unpark</button></div>)}</section>}
+      {!selectedSlug && parked.length > 0 && <section className="space-y-2"><h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Parked</h2>{parked.map((thread) => <div key={thread.id} className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/20 p-3"><div className="min-w-0"><p className="truncate text-sm font-medium text-foreground">{thread.title}</p><p className="truncate text-xs text-muted-foreground">{thread.nextAction || "No next action held"}</p></div><button onClick={() => update.mutate({ slug: thread.slug, expectedVersion: thread.version, changes: { parked: false } })} className="shrink-0 text-xs font-medium hover:underline" style={{ color: "var(--accent-tint-text)" }}>Unpark</button></div>)}</section>}
     </main>
   );
 }

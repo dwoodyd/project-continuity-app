@@ -1374,6 +1374,7 @@ export default function Home() {
   const { data: activeProjects } = trpc.projects.listActive.useQuery(undefined, { enabled: authed });
   const { data: pausedProjects } = trpc.projects.listPaused.useQuery(undefined, { enabled: authed });
   const { data: resumePointContext } = trpc.threads.getFocusContext.useQuery(undefined, { enabled: authed, staleTime: 60_000 });
+  const startResumeDecision = trpc.threads.startFromDecision.useMutation();
   const utils = trpc.useUtils();
   const { data: dashboardLayoutData } = trpc.settings.getDashboardLayout.useQuery(undefined, {
     enabled: authed,
@@ -2657,6 +2658,11 @@ export default function Home() {
       </nav>
       <ResumePointCards
         context={resumePointContext}
+        onStartDecision={async (input) => {
+          const result = await startResumeDecision.mutateAsync(input);
+          void utils.threads.getDecisionHistory.invalidate();
+          navigate(`/resume-point?thread=${encodeURIComponent(result.startedSlug)}`);
+        }}
         onMoveToCapture={() => {
           try { sessionStorage.setItem("continuary-resume-capture", JSON.stringify(resumePointContext?.choices ?? [])); } catch {}
           navigate("/capture");
