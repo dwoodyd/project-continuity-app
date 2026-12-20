@@ -141,7 +141,7 @@ try {
       waitUntil: "domcontentloaded",
       timeout: 60_000,
     });
-    await expect(page.locator("[data-tour-step]")).toBeVisible({
+    await expect(page.locator('[data-tour-step="intro"]')).toBeVisible({
       timeout: 30_000,
     });
   };
@@ -291,6 +291,8 @@ try {
     `${tag} focus`
   );
   await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.locator('[data-tour-step="intro"]')).toBeVisible();
+  await choose(1);
   await expect(page.locator("[data-tour-practice]")).toContainText(
     `${tag} focus`
   );
@@ -308,6 +310,8 @@ try {
     .getByRole("button", { name: "Try morning check-in", exact: true })
     .click();
   await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.locator('[data-tour-step="intro"]')).toBeVisible();
+  await choose(1);
   await expect(page.locator("[data-tour-practice]")).toContainText(
     `${tag} amended`
   );
@@ -316,6 +320,21 @@ try {
     path: resolve(out, "tagged-practice-readback.png"),
     fullPage: true,
   });
+
+  for (let index = 0; index < 6; index++) {
+    await choose(index);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(page.locator('[data-tour-step="intro"]')).toBeVisible();
+    await expect(page.locator("[data-tour-counter]")).toHaveText(
+      "1 / 6 · Welcome"
+    );
+  }
+  await goTour();
+  await choose(1);
+  await expect(page.locator("[data-tour-practice]")).toContainText(
+    `${tag} amended`
+  );
+  report.everyEntryAndAllSixReloadsOpenWelcomeWithPracticeRetained = true;
 
   for (let index = 0; index < 6; index++) {
     await goTour();

@@ -218,6 +218,9 @@ describe("six-card tour isolated UI semantics", () => {
         tag + " focus"
       );
       await page.reload();
+      await page.locator('[data-tour-step="intro"]').waitFor();
+      expect(await page.locator("[data-tour-practice]").count()).toBe(0);
+      await select(page, 1);
       await page.locator("[data-tour-practice]").waitFor();
       expect(await page.locator("[data-tour-practice]").innerText()).toContain(
         tag + " task"
@@ -240,12 +243,56 @@ describe("six-card tour isolated UI semantics", () => {
         .getByRole("button", { name: "Try morning check-in", exact: true })
         .click();
       await page.reload();
+      await page.locator('[data-tour-step="intro"]').waitFor();
+      await select(page, 1);
       await page.locator("[data-tour-practice]").waitFor();
       expect(await page.locator("[data-tour-practice]").innerText()).toContain(
         tag + " amended"
       );
       expect(await page.locator("main").innerText()).toContain(
         "This is a practice run. Your check-ins stay unchanged. It stays in this tab until you leave the tour."
+      );
+    } finally {
+      await page.close();
+    }
+  });
+  it("opens Welcome after reloading every card and reopening from another route, with retained practice", async () => {
+    const page = await mount();
+    try {
+      await page.evaluate(key => {
+        sessionStorage.setItem(
+          key,
+          JSON.stringify({
+            version: 1,
+            submitted: true,
+            practice: {
+              focus: "TOUR-ENTRY-retained",
+              tasks: "",
+              energy: "Low",
+            },
+          })
+        );
+      }, TOUR_PRACTICE_KEY);
+      for (let index = 0; index < TOUR_STEPS.length; index++) {
+        await select(page, index);
+        await page.reload();
+        await page.locator('[data-tour-step="intro"]').waitFor();
+        expect(await page.locator("[data-tour-counter]").innerText()).toBe(
+          "1 / 6 · Welcome"
+        );
+      }
+      await select(page, 5);
+      await page
+        .getByRole("link", { name: "Explore the app guide", exact: true })
+        .click();
+      await page
+        .getByRole("heading", { name: "Other app route", exact: true })
+        .waitFor();
+      await page.goBack();
+      await page.locator('[data-tour-step="intro"]').waitFor();
+      await select(page, 1);
+      expect(await page.locator("[data-tour-practice]").innerText()).toContain(
+        "TOUR-ENTRY-retained"
       );
     } finally {
       await page.close();

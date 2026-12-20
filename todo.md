@@ -2743,7 +2743,7 @@
 - [x] Actual managed Preview read-only member tag TOUR-ROUNDTRIP-1797788424086 passed the same card/practice/Skip/Start/guide/mobile/reduced-motion checks with no page errors. Browser mutations blocked; no member data written. Visually inspected desktop/phone captures and actual guide after existing re-entry dismissal. All six tour videos ready/playable; identity registry unchanged.
 - [x] SHA256 confirms AppLayout, Home/Today, WrenPlayer, WrenPopout, Focus Sessions, Focus Companion, Focus Mode, Onboarding and Wren mappings unchanged.
 - [x] Save managed checkpoint 11458d693fe414c596dc7a2e9141e325ca9cbd7c after fetching/integrating canonical main. Platform receipt confirms checkpoint saved and automatic publication submitted; connected GitHub mirror synced. No duplicate publication submitted.
-- [ ] Confirm completed publication/live production tour bundle and tagged flow. Prior cloud-browser production check at 09:44 PT still showed the previous 14-card tour. Automatic publication completion is shown in the Dashboard.
+- [ ] Confirm live production tagged flow after the correction release. Cloud-browser production check at 11:18 PT showed the base six-card tour with its prior em-dash counter and Card N labels. Automatic publication completion is shown in the Dashboard.
 - [ ] Member physical-phone installed-PWA tour check; responsive Chromium is not a real device test.
 
 ## Tour copy, entry layout and accessibility correction (Dec 20)
@@ -2752,5 +2752,12 @@
 - [x] Change card five's advance to Continue. Name all six dot controls “Go to card N: Label”; verify exact accessible names, aria-current and Enter/Space activation. Keep final Start in Today and all Skip destinations unchanged.
 - [x] TypeScript, production build and all affected tests pass: 5 files / 30 tests. Actual Preview tag TOUR-ROUNDTRIP-1797794112405 and isolated compiled-app tag TOUR-ROUNDTRIP-1797794206408 pass corrected copy/counters/controls, first-paint geometry, tagged practice submit → hard reload → visible return → edit → hard reload, Skip, Start, guide retrieval, reduced motion and every card at both phone widths without overflow or page errors. Preview uses an existing member read-only with browser mutations blocked; compiled verification uses an isolated UI-auth fixture. Zero member-data writes.
 - [x] SHA256 reconfirms shared WrenPlayer, official mappings, Today, Focus/companion/PiP, onboarding and navigation unchanged.
-- [ ] Save the correction checkpoint and confirm publication status.
+- [x] Saved correction checkpoint 8e571ae61f6274fa25c9e8ff8034e2243ee4cd70 after a fresh canonical fetch; automatic publication submitted by platform receipt and GitHub mirror synchronized. This receipt-only tracker update remains local for the next release to avoid a second auto-publication.
+- [ ] Confirm the correction is live and run production tagged readback. Single post-save browser check at 11:18 PT still showed the previous labels/counter. No duplicate publication submitted.
 - [ ] Member physical-phone installed-PWA correction check.
+
+## Tour always opens Welcome (Dec 20)
+- [x] Initialize every /tour entry on Welcome independently of retained practice. Reload and reopening ignore saved tour position. Keep dot, Back/Continue, Skip/Start, all copy/media/layout and tab-only practice persistence unchanged.
+- [x] Real React/Chromium regression reloads all six cards and reopens through route-history navigation with retained practice. Tagged submit → reload opens Welcome → navigate to card two visibly returns the draft → edit → reload opens Welcome → navigate to card two visibly returns the amended draft.
+- [x] Focused tour tests, TypeScript and production build pass. Actual managed Preview independently verifies all six reloads and entries open Welcome, tagged practice returns through card two, current navigation/guide/mobile/reduced-motion behavior and zero member-data writes. Protected Wren/Today/Focus/PiP/nav/onboarding hashes unchanged.
+- [ ] Confirm the entry correction is live after automatic publication; physical-phone confirmation remains separate.

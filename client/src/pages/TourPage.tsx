@@ -59,9 +59,8 @@ const primaryStyle = { background: amber, color: "oklch(0.12 0.02 240)" };
 
 export default function TourPage() {
   const [initialPractice] = useState(readTourPractice);
-  const [step, setStep] = useState<TourStep>(
-    initialPractice ? "morning" : "intro"
-  );
+  // Every entry opens Welcome; retained practice never restores tour position.
+  const [step, setStep] = useState<TourStep>("intro");
   const [morning, setMorning] = useState<TourPractice>(
     initialPractice ?? EMPTY_TOUR_PRACTICE
   );
