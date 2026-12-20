@@ -22,7 +22,7 @@ export const TOUR_COPY = {
     title: "What does today need to protect?",
     body: [
       "Name one focus, add the tasks on your mind, and choose your energy. Try a morning check-in below. Wren reflects your next step back to you.",
-      "This is practice, not a saved check-in. It stays in this tab until you leave the tour.",
+      "This is a practice run. Your check-ins stay unchanged. It stays in this tab until you leave the tour.",
     ],
   },
   reentry: {
@@ -32,16 +32,16 @@ export const TOUR_COPY = {
       "After a gap, Wren brings back the thread you left. There is no catching-up requirement and no explanation to give. Choose the way in that fits today.",
     ],
     lines: [
-      "Pick up the thread — return to your last next step.",
-      "Start fresh — keep the old work safely held.",
-      "Just check in — name what you need now.",
+      "Pick up the thread. Return to your last next step.",
+      "Start fresh. The old work stays safely held.",
+      "Just check in. Name what you need now.",
     ],
   },
   evidence: {
     label: "Wren remembers",
     title: "She remembers. She does not measure.",
     body: [
-      "Wren keeps context, not a verdict. These are ways to find your footing when the work feels distant. You choose what happens next; nothing here asks you to earn your way back.",
+      "Wren keeps your context and holds no verdict. These are ways to find your footing when work feels distant. You choose what happens next; nothing asks you to earn your way back.",
     ],
     lines: [
       "Thread Strength is a read on your connection to the work.",

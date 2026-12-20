@@ -162,7 +162,7 @@ export default function TourPage() {
               key={target}
               type="button"
               onClick={() => setStep(target)}
-              aria-label={`Card ${index + 1}: ${TOUR_COPY[target].label}`}
+              aria-label={`Go to card ${index + 1}: ${TOUR_COPY[target].label}`}
               aria-current={target === step ? "step" : undefined}
               className="flex size-11 items-center justify-center rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-300"
             >
@@ -196,6 +196,11 @@ export default function TourPage() {
                     clip={STEP_META[step].wren}
                     fallbackStill={STEP_META[step].fallbackStill}
                     size="xl"
+                    wrapperClassName={
+                      step === "intro"
+                        ? "h-[clamp(7rem,17svh,9rem)] w-[clamp(7rem,17svh,9rem)] sm:h-72 sm:w-72"
+                        : undefined
+                    }
                     stage={false}
                     feather
                     featherDirection={step === "invite" ? "bottom" : "radial"}
@@ -443,13 +448,7 @@ export default function TourPage() {
                 <Nav
                   onPrev={idx > 0 ? prev : undefined}
                   onNext={next}
-                  nextLabel={
-                    step === "intro"
-                      ? "Try one thing"
-                      : step === "focus_sessions"
-                        ? "Start"
-                        : "Continue"
-                  }
+                  nextLabel={step === "intro" ? "Try one thing" : "Continue"}
                 />
               )}
             </section>
@@ -463,8 +462,12 @@ export default function TourPage() {
             paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))",
           }}
         >
-          <p aria-live="polite" className="text-center text-xs text-white/65">
-            {idx + 1} / {TOUR_STEPS.length} — {copy.label}
+          <p
+            data-tour-counter
+            aria-live="polite"
+            className="text-center text-xs text-white/65"
+          >
+            {idx + 1} / {TOUR_STEPS.length} · {copy.label}
           </p>
         </div>
       </div>

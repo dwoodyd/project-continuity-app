@@ -148,7 +148,7 @@ try {
   const choose = async (index: number) => {
     await page
       .getByRole("button", {
-        name: `Card ${index + 1}: ${TOUR_COPY[TOUR_STEPS[index]].label}`,
+        name: `Go to card ${index + 1}: ${TOUR_COPY[TOUR_STEPS[index]].label}`,
         exact: true,
       })
       .click();
@@ -160,7 +160,59 @@ try {
     ).toHaveCSS("opacity", "1");
   };
   await goTour();
-  await expect(page.getByRole("button", { name: /^Card \d:/ })).toHaveCount(6);
+  await expect(
+    page.getByRole("button", { name: /^Go to card \d:/ })
+  ).toHaveCount(6);
+  const firstPaint: unknown[] = [];
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await goTour();
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page.locator("[data-tour-step]").locator("..")).toHaveCSS(
+      "opacity",
+      "1"
+    );
+    const geometry = await page
+      .getByRole("button", { name: "Try one thing →", exact: true })
+      .evaluate(button => {
+        const rect = button.getBoundingClientRect();
+        const footerTop = document
+          .querySelector("[data-tour-counter]")!
+          .parentElement!.getBoundingClientRect().top;
+        return {
+          top: rect.top,
+          bottom: rect.bottom,
+          left: rect.left,
+          right: rect.right,
+          footerTop,
+          viewportHeight: innerHeight,
+          scrollY,
+          uncovered:
+            document.elementFromPoint(
+              rect.left + rect.width / 2,
+              rect.top + rect.height / 2
+            ) === button,
+        };
+      });
+    if (
+      geometry.scrollY !== 0 ||
+      geometry.top < 0 ||
+      geometry.bottom > geometry.footerTop ||
+      geometry.right > width ||
+      !geometry.uncovered
+    )
+      throw new Error(
+        `First-paint CTA outside usable viewport: ${JSON.stringify({ width, ...geometry })}`
+      );
+    firstPaint.push({ width, ...geometry });
+    await page.screenshot({
+      path: resolve(out, `first-paint-${width}x844.png`),
+      fullPage: false,
+    });
+  }
+  report.firstPaintEntryCtaVisibleWithoutScroll = firstPaint;
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await goTour();
   const media: unknown[] = [];
   for (let index = 0; index < 6; index++) {
     await choose(index);
@@ -175,17 +227,27 @@ try {
       "aria-valuemax",
       "6"
     );
+    await expect(page.locator("[data-tour-counter]")).toHaveText(
+      `${index + 1} / 6 · ${TOUR_COPY[TOUR_STEPS[index]].label}`
+    );
+    await expect(
+      page.getByRole("button", {
+        name: `Go to card ${index + 1}: ${TOUR_COPY[TOUR_STEPS[index]].label}`,
+        exact: true,
+      })
+    ).toHaveAttribute("aria-current", "step");
+    const text = await page.locator("[data-tour-step]").innerText();
+    if (text.includes("\u2014") || /practice, not|context, not/.test(text))
+      throw new Error(`Tour copy regression on card ${index + 1}`);
     await page.waitForTimeout(500);
     media.push(
-      await page
-        .locator("video")
-        .evaluateAll(videos =>
-          videos.map(video => ({
-            src: video.currentSrc || video.src,
-            time: video.currentTime,
-            readyState: video.readyState,
-          }))
-        )
+      await page.locator("video").evaluateAll(videos =>
+        videos.map(video => ({
+          src: video.currentSrc || video.src,
+          time: video.currentTime,
+          readyState: video.readyState,
+        }))
+      )
     );
     await page.screenshot({
       path: resolve(out, `desktop-card-${index + 1}.png`),
@@ -194,6 +256,26 @@ try {
   }
   report.sixCardsInOrderWithSkipAndHonestProgress = true;
   report.media = media;
+  for (const key of ["Enter", "Space"]) {
+    const control = page.getByRole("button", {
+      name: "Go to card 3: Coming back is allowed",
+      exact: true,
+    });
+    await choose(0);
+    await control.focus();
+    await control.press(key);
+    await expect(page.locator('[data-tour-step="reentry"]')).toBeVisible();
+  }
+  await choose(4);
+  await expect(
+    page.getByRole("button", { name: "Start →", exact: true })
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "Continue →", exact: true }).click();
+  await expect(page.locator('[data-tour-step="invite"]')).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Start in Today →", exact: true })
+  ).toHaveAttribute("href", "/");
+  report.correctedCopyMiddotNamedKeyboardControlsAndContinue = true;
   await choose(1);
   await page
     .getByLabel("What is your primary focus today?", { exact: true })

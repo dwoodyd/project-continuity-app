@@ -43,6 +43,37 @@ describe("six-card optional tour model", () => {
       "Pro $4.99 and Keeper $9.99"
     );
   });
+  it("keeps the requested reentry lines, evidence title and tab-only practice caveat", () => {
+    expect(TOUR_COPY.reentry.lines).toEqual([
+      "Pick up the thread. Return to your last next step.",
+      "Start fresh. The old work stays safely held.",
+      "Just check in. Name what you need now.",
+    ]);
+    expect(TOUR_COPY.evidence.title).toBe(
+      "She remembers. She does not measure."
+    );
+    expect(TOUR_COPY.evidence.body[0]).toMatch(
+      /^Wren keeps your context and holds no verdict\./
+    );
+    const evidenceWords = [
+      ...TOUR_COPY.evidence.body,
+      ...TOUR_COPY.evidence.lines,
+    ]
+      .join(" ")
+      .trim()
+      .split(/\s+/);
+    expect(evidenceWords.length).toBeLessThanOrEqual(60);
+    expect(TOUR_COPY.morning.body).toContain(
+      "This is a practice run. Your check-ins stay unchanged. It stays in this tab until you leave the tour."
+    );
+  });
+  it("has no em dashes or the old practice and verdict contrast phrases in model copy", () => {
+    const copy = JSON.stringify(TOUR_COPY);
+    expect(copy).not.toContain("\u2014");
+    expect(copy).not.toMatch(
+      /practice,\s*not|context,\s*not|not a saved check-in/i
+    );
+  });
   it("keeps each card near the 40–60 word body cap and removes the feature catalog and sub-state lists", () => {
     for (const step of TOUR_STEPS) {
       const card = TOUR_COPY[step];

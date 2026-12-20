@@ -60,7 +60,7 @@ async function mount() {
 async function select(page: Page, index: number) {
   await page
     .getByRole("button", {
-      name: `Card ${index + 1}: ${TOUR_COPY[TOUR_STEPS[index]].label}`,
+      name: `Go to card ${index + 1}: ${TOUR_COPY[TOUR_STEPS[index]].label}`,
       exact: true,
     })
     .click();
@@ -69,15 +69,46 @@ async function select(page: Page, index: number) {
 const skip = (page: Page) =>
   page.getByRole("link", { name: "Skip tour and open Today", exact: true });
 
-describe("six-card tour real UI", () => {
-  it("has exactly six keyboard-accessible cards in order, honest progress and persistent direct Skip", async () => {
+// This isolated component mount has no app CSS and does not verify layout.
+describe("six-card tour isolated UI semantics", () => {
+  it("has six named keyboard-activated cards, current state, middot progress and persistent direct Skip", async () => {
     const page = await mount();
     try {
       expect(
-        await page.getByRole("button", { name: /^Card \d:/ }).count()
+        await page.getByRole("button", { name: /^Go to card \d: .+/ }).count()
       ).toBe(6);
       for (let i = 0; i < 6; i++) {
-        await select(page, i);
+        const label = TOUR_COPY[TOUR_STEPS[i]].label;
+        expect(label.trim()).not.toBe("");
+        const dot = page.getByRole("button", {
+          name: `Go to card ${i + 1}: ${label}`,
+          exact: true,
+        });
+        expect(await dot.getAttribute("aria-label")).toBe(
+          `Go to card ${i + 1}: ${label}`
+        );
+        // Navigate away first so Enter and Space each prove activation,
+        // including on the initially selected first card.
+        for (const key of ["Enter", "Space"]) {
+          await select(page, (i + 1) % TOUR_STEPS.length);
+          await dot.focus();
+          await dot.press(key);
+          await page.locator(`[data-tour-step="${TOUR_STEPS[i]}"]`).waitFor();
+          expect(await dot.getAttribute("aria-current")).toBe("step");
+        }
+        for (let j = 0; j < TOUR_STEPS.length; j++) {
+          expect(
+            await page
+              .getByRole("button", {
+                name: `Go to card ${j + 1}: ${TOUR_COPY[TOUR_STEPS[j]].label}`,
+                exact: true,
+              })
+              .getAttribute("aria-current")
+          ).toBe(j === i ? "step" : null);
+        }
+        expect(await page.locator('[aria-live="polite"]').innerText()).toBe(
+          `${i + 1} / 6 · ${label}`
+        );
         expect(await skip(page).isVisible()).toBe(true);
         expect(await skip(page).getAttribute("href")).toBe("/");
         expect(
@@ -95,6 +126,47 @@ describe("six-card tour real UI", () => {
             .isVisible()
         ).toBe(true);
       }
+    } finally {
+      await page.close();
+    }
+  });
+  it("renders the corrected copy without em dashes or old contrast phrases", async () => {
+    const page = await mount();
+    try {
+      for (let i = 0; i < TOUR_STEPS.length; i++) {
+        await select(page, i);
+        const text = await page.locator("body").innerText();
+        expect(text).not.toContain("\u2014");
+        expect(text).not.toMatch(
+          /practice,\s*not|context,\s*not|not a saved check-in/i
+        );
+      }
+      await select(page, 1);
+      expect(await page.locator("[data-tour-body]").innerText()).toContain(
+        "This is a practice run. Your check-ins stay unchanged. It stays in this tab until you leave the tour."
+      );
+      await select(page, 2);
+      for (const line of [
+        "Pick up the thread. Return to your last next step.",
+        "Start fresh. The old work stays safely held.",
+        "Just check in. Name what you need now.",
+      ]) {
+        expect(await page.getByText(line, { exact: true }).isVisible()).toBe(
+          true
+        );
+      }
+      await select(page, 3);
+      expect(
+        await page
+          .getByRole("heading", {
+            name: "She remembers. She does not measure.",
+            exact: true,
+          })
+          .isVisible()
+      ).toBe(true);
+      expect(await page.locator("[data-tour-body]").innerText()).toContain(
+        "Wren keeps your context and holds no verdict."
+      );
     } finally {
       await page.close();
     }
@@ -173,7 +245,7 @@ describe("six-card tour real UI", () => {
         tag + " amended"
       );
       expect(await page.locator("main").innerText()).toContain(
-        "not a saved check-in"
+        "This is a practice run. Your check-ins stay unchanged. It stays in this tab until you leave the tour."
       );
     } finally {
       await page.close();
@@ -205,10 +277,22 @@ describe("six-card tour real UI", () => {
       await page.close();
     }
   });
-  it("keeps both founding prices, direct Start, and a separate in-app guide instead of tour expanders", async () => {
+  it("continues from card five to the invite, then Starts in Today with both prices and a separate guide", async () => {
     const page = await mount();
     try {
-      await select(page, 5);
+      await select(page, 4);
+      expect(
+        await page.getByRole("button", { name: "Start →", exact: true }).count()
+      ).toBe(0);
+      expect(
+        await page
+          .getByRole("link", { name: "Start in Today →", exact: true })
+          .count()
+      ).toBe(0);
+      await page
+        .getByRole("button", { name: "Continue →", exact: true })
+        .click();
+      await page.locator('[data-tour-step="invite"]').waitFor();
       const text = await page.locator("main").innerText();
       expect(text).toContain("$4.99");
       expect(text).toContain("$9.99");

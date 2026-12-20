@@ -20,6 +20,8 @@ Re-entry keeps three short options. The remembers card uses three brief lines fo
 
 Provide a clear, persistent Skip link on every card, honest six-card progress, keyboard-usable direct card controls, and mobile-safe layout. Support reduced motion and scroll each newly selected card to its beginning. Do not require practice submission before continuing.
 
+Keep tour copy declarative, with no em dashes or contrastive “X, not Y” phrasing. Preserve “She remembers. She does not measure.” Use a middot in the progress counter, name each direct control “Go to card N” with its card label, and use Continue on cards two through five. The first card’s Try one thing button must be visible without scrolling at a 390 × 844 phone viewport; constrain only its mobile illustration to make room. Practice copy must accurately describe tab-only retention and unchanged member check-ins.
+
 Keep Knowledge Vault, Knowledge Graph, the four problem concepts, fuller feature reference, and sub-state explanations outside the tour. Put them in the existing member orientation/help surface `/welcome#app-guide`, with direct links to their real app routes. No longer tour, tour expanders, new top-level navigation, schema changes, or unrelated feature changes.
 
 ## Verification and release

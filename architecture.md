@@ -10,6 +10,8 @@ The development entry is `pnpm dev`, running `server/_core/index.ts` on port 300
 
 `TourPage.tsx` renders six optional cards with the current official media selected from `WREN_TOUR_MEDIA`; the shared registry and Wren player are not rewritten. A small tour model owns ordered cards, short copy, and safe tab-session practice read/write. Practice is deliberately separate from member check-in persistence, is clearly labeled, and is removed on Skip or Start.
 
+The Welcome card passes a phone-only viewport-height size constraint through WrenPlayer’s existing wrapperClassName prop. Desktop media sizing and every other player stay unchanged. Direct card controls carry explicit accessible action names, and the progress counter uses a middot separator.
+
 The fuller reference material belongs in a separate `AppDiscoveryGuide` section of the existing `/welcome` member orientation page, at `#app-guide`. Existing route/navigation definitions and active Focus layouts remain unchanged.
 
 ## Existing design
