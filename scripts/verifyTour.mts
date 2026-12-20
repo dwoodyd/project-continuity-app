@@ -213,6 +213,45 @@ try {
   report.firstPaintEntryCtaVisibleWithoutScroll = firstPaint;
   await page.setViewportSize({ width: 1440, height: 1000 });
   await goTour();
+  const releases: Array<() => void> = [];
+  const mediaPattern = "**/api/media/*.mp4";
+  await page.route(mediaPattern, async route => {
+    await new Promise<void>(resolve => releases.push(resolve));
+    await route.fallback();
+  });
+  try {
+    for (const index of [1, 3]) {
+      await choose(index);
+      await expect.poll(() => releases.length).toBeGreaterThan(0);
+      await expect(page.locator("[data-tour-step] img")).toHaveCount(0);
+      await expect(page.locator("video")).toHaveAttribute("preload", "auto");
+      if ((await page.locator("video").getAttribute("poster")) !== null)
+        throw new Error("Tour still poster remained during buffering");
+      await page.screenshot({
+        path: resolve(out, `buffering-card-${index + 1}.png`),
+        fullPage: true,
+      });
+      releases.splice(0).forEach(release => release());
+      await expect
+        .poll(
+          () => page.locator("video").evaluate(video => video.currentTime),
+          { timeout: 20_000 }
+        )
+        .toBeGreaterThan(0.25);
+    }
+    report.realBufferingHasNoStaleStillOrPoster = true;
+  } finally {
+    releases.splice(0).forEach(release => release());
+    await page.unroute(mediaPattern);
+  }
+  const expectedMedia = [
+    "continuary-wren-mobile-continuary-wren-letter-h264_2b65a882.mp4",
+    "continuary-wren-mobile-wren_perched_doc_463f72f2_f5b7f8af.mp4",
+    "continuary-wren-mobile-wren_hovers_thread_29c4964a.mp4",
+    "continuary-wren-mobile-wren_hovers_journal_ef4ca92d.mp4",
+    "continuary-wren-mobile-wren-weaving_b532984b.mp4",
+    "continuary-wren-mobile-wren_hovering_archway_b1c86b40.mp4",
+  ];
   const media: unknown[] = [];
   for (let index = 0; index < 6; index++) {
     await choose(index);
@@ -239,7 +278,25 @@ try {
     const text = await page.locator("[data-tour-step]").innerText();
     if (text.includes("\u2014") || /practice, not|context, not/.test(text))
       throw new Error(`Tour copy regression on card ${index + 1}`);
-    await page.waitForTimeout(500);
+    await expect
+      .poll(() => page.locator("video").evaluate(video => video.currentTime), {
+        timeout: 20_000,
+      })
+      .toBeGreaterThan(0.25);
+    const video = page.locator("video");
+    if ((await video.getAttribute("poster")) !== null)
+      throw new Error("Tour native poster remained");
+    await expect(video).toHaveAttribute("preload", "auto");
+    await expect(video).toHaveCSS("object-fit", "contain");
+    const source = await video.evaluate(video => video.currentSrc);
+    if (!source.endsWith(expectedMedia[index]))
+      throw new Error(`Wrong tour scene on card ${index + 1}: ${source}`);
+    const before = await video.evaluate(video => video.currentTime);
+    await page.waitForTimeout(350);
+    const after = await video.evaluate(video => video.currentTime);
+    if (after <= before)
+      throw new Error(`Tour clip did not advance on card ${index + 1}`);
+    await expect(page.locator("[data-tour-step] img")).toHaveCount(0);
     media.push(
       await page.locator("video").evaluateAll(videos =>
         videos.map(video => ({
@@ -256,6 +313,7 @@ try {
   }
   report.sixCardsInOrderWithSkipAndHonestProgress = true;
   report.media = media;
+  report.sixDistinctContextMatchedClipsPlayingWithoutLoadingPosters = true;
   for (const key of ["Enter", "Space"]) {
     const control = page.getByRole("button", {
       name: "Go to card 3: Coming back is allowed",

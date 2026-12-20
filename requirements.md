@@ -24,6 +24,8 @@ Every entry into `/tour`, including reloads and reopening, starts on card one, W
 
 Keep tour copy declarative, with no em dashes or contrastive “X, not Y” phrasing. Preserve “She remembers. She does not measure.” Use a middot in the progress counter, name each direct control “Go to card N” with its card label, and use Continue on cards two through five. The first card’s Try one thing button must be visible without scrolling at a 390 × 844 phone viewport; constrain only its mobile illustration to make room. Practice copy must accurately describe tab-only retention and unchanged member check-ins.
 
+Tour scenes match each card: document preparation for Do one thing, a golden thread for re-entry, journal reflection for Wren remembers, and quiet weaving for Work with Wren. Keep the approved Welcome letter and final hovering archway. Use distinct reviewed watermark-free optimized clips. Remove pre-play image overlays and native posters in the tour, preload current media, and retain full-frame content. Genuine media failure and reduced-motion preferences keep an accessible fallback. Keep all selection changes local to the tour; shared Wren mappings, Today and active Focus remain unchanged.
+
 Keep Knowledge Vault, Knowledge Graph, the four problem concepts, fuller feature reference, and sub-state explanations outside the tour. Put them in the existing member orientation/help surface `/welcome#app-guide`, with direct links to their real app routes. No longer tour, tour expanders, new top-level navigation, schema changes, or unrelated feature changes.
 
 ## Verification and release

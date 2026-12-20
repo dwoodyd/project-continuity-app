@@ -104,7 +104,10 @@ describe("Wren presence and distinct clean media", () => {
     expect(focus).toContain("lookingup: \"lookingup\"");
     expect(focus).not.toContain("WREN_SURFACE_MEDIA");
     expect(tour).toContain("WREN_TOUR_MEDIA");
-    expect(tour).toContain("WREN_TOUR_MEDIA.focus_sessions.clip");
+    expect(tour).toContain('wren: "weaving"');
+    expect(tour).toContain('wren: "perchedDoc"');
+    expect(tour).toContain('wren: "hoversThread"');
+    expect(tour).toContain('wren: "hoversJournal"');
     expect(tour).toContain("...STEP_META[step]");
     expect(source("client/src/lib/tourModel.ts")).toContain("Single Focus Mode");
     expect(tour).not.toContain('wren="carryingThread"');

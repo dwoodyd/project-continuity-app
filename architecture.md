@@ -8,7 +8,7 @@ The development entry is `pnpm dev`, running `server/_core/index.ts` on port 300
 
 ## Tour and discovery
 
-`TourPage.tsx` renders six optional cards with the current official media selected from `WREN_TOUR_MEDIA`; the shared registry and Wren player are not rewritten. A small tour model owns ordered cards, short copy, and safe tab-session practice read/write. Practice is deliberately separate from member check-in persistence, is clearly labeled, and is removed on Skip or Start.
+`TourPage.tsx` renders six optional cards with local assignments to existing official clips. Welcome and Start retain `WREN_TOUR_MEDIA` selections; Do one thing uses perchedDoc, re-entry hoversThread, Wren remembers hoversJournal, and Work with Wren weaving. The shared registry and Wren player are not rewritten. Tour instances suppress initial still overlays and native posters, preload current clips, and preserve full-frame content. Existing genuine-failure and reduced-motion fallbacks remain. A small tour model owns ordered cards, short copy, and safe tab-session practice read/write. Practice is deliberately separate from member check-in persistence, is clearly labeled, and is removed on Skip or Start.
 
 The Welcome card passes a phone-only viewport-height size constraint through WrenPlayer’s existing wrapperClassName prop. Desktop media sizing and every other player stay unchanged. Direct card controls carry explicit accessible action names, and the progress counter uses a middot separator.
 

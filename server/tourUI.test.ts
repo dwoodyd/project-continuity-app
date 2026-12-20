@@ -1,5 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { chromium, type Browser, type Page } from "@playwright/test";
+import {
+  chromium,
+  expect as browserExpect,
+  type Browser,
+  type Page,
+  type Route,
+} from "@playwright/test";
 import { build } from "esbuild";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
@@ -8,6 +14,7 @@ import {
   TOUR_STEPS,
   TOUR_PRACTICE_KEY,
 } from "../client/src/lib/tourModel";
+import { WREN_CLIPS, WREN_STILLS } from "../client/src/lib/wrenClips";
 
 vi.setConfig({ testTimeout: 30_000 });
 let browser: Browser;
@@ -38,8 +45,88 @@ beforeAll(async () => {
 afterAll(async () => {
   await browser?.close();
 });
-async function mount() {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+// These expectations intentionally do not come from TourPage's assignment map.
+const expectedTourSources = {
+  intro: WREN_CLIPS.tourLetter,
+  morning: WREN_CLIPS.perchedDoc,
+  reentry: WREN_CLIPS.hoversThread,
+  evidence: WREN_CLIPS.hoversJournal,
+  focus_sessions: WREN_CLIPS.weaving,
+  invite: WREN_CLIPS.hoveringArchway,
+} satisfies Record<(typeof TOUR_STEPS)[number], string>;
+const expectedTourStills = {
+  intro: WREN_STILLS.evidenceCleanPoster,
+  morning: WREN_STILLS.siliconeLookingDown,
+  reentry: WREN_STILLS.siliconeThread,
+  evidence: WREN_STILLS.siliconeJournal,
+  focus_sessions: WREN_STILLS.siliconeWatching,
+  invite: WREN_STILLS.luminousFront,
+} satisfies Record<(typeof TOUR_STEPS)[number], string>;
+
+function createMediaGate() {
+  const pending = new Map<
+    Route,
+    { unblock: () => void; done: Promise<void> }
+  >();
+  let released = false;
+  async function hold(route: Route) {
+    if (released) return route.abort().catch(() => {});
+    let unblock!: () => void;
+    const blocked = new Promise<void>(resolve => {
+      unblock = resolve;
+    });
+    // A failed assertion or interrupted test must not leave a media route hung.
+    const deadline = setTimeout(unblock, 15_000);
+    deadline.unref();
+    const done = blocked.then(async () => {
+      clearTimeout(deadline);
+      // Requests can already be cancelled when a card unmounts or a page closes.
+      await route.abort().catch(() => {});
+      pending.delete(route);
+    });
+    pending.set(route, { unblock, done });
+    await done;
+  }
+  async function abort(path?: string) {
+    const selected = [...pending].filter(
+      ([route]) => !path || new URL(route.request().url()).pathname === path
+    );
+    for (const [, request] of selected) request.unblock();
+    await Promise.all(selected.map(([, request]) => request.done));
+  }
+  return {
+    hold,
+    abort,
+    async waitFor(path: string) {
+      await browserExpect
+        .poll(
+          () =>
+            [...pending.keys()].map(
+              route => new URL(route.request().url()).pathname
+            ),
+          { timeout: 5_000 }
+        )
+        .toContain(path);
+    },
+    async release() {
+      released = true;
+      await abort();
+    },
+  };
+}
+
+async function mount(
+  options: {
+    mediaGate?: ReturnType<typeof createMediaGate>;
+    reducedMotion?: "reduce" | "no-preference";
+  } = {}
+) {
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    reducedMotion: options.reducedMotion ?? "no-preference",
+  });
+  // Also unblock on unexpected closure; callers release in finally before close.
+  page.on("close", () => void options.mediaGate?.release());
   await page.route("https://tour.test/**", route => {
     if (route.request().resourceType() === "document")
       return route.fulfill({
@@ -51,10 +138,25 @@ async function mount() {
         contentType: "application/javascript",
         body: bundle,
       });
+    if (
+      options.mediaGate &&
+      new URL(route.request().url()).pathname.startsWith("/api/media/")
+    )
+      return options.mediaGate.hold(route);
     return route.abort();
   });
-  await page.goto("https://tour.test/tour");
-  await page.locator('[data-tour-step="intro"]').waitFor();
+  try {
+    // The load event deliberately cannot complete while native media is held.
+    await page.goto("https://tour.test/tour", {
+      waitUntil: options.mediaGate ? "domcontentloaded" : "load",
+      timeout: 10_000,
+    });
+    await page.locator('[data-tour-step="intro"]').waitFor({ timeout: 5_000 });
+  } catch (error) {
+    await options.mediaGate?.release();
+    await page.close();
+    throw error;
+  }
   return page;
 }
 async function select(page: Page, index: number) {
@@ -71,6 +173,138 @@ const skip = (page: Page) =>
 
 // This isolated component mount has no app CSS and does not verify layout.
 describe("six-card tour isolated UI semantics", () => {
+  it.each(TOUR_STEPS.map((step, index) => ({ step, index })))(
+    "renders $step's distinct full-frame autoplay video with no loading still or native poster while media is pending",
+    async ({ step, index }) => {
+      const mediaGate = createMediaGate();
+      const page = await mount({ mediaGate });
+      try {
+        expect(new Set(Object.values(expectedTourSources)).size).toBe(6);
+        await select(page, index);
+        const section = page.locator(`[data-tour-step="${step}"]`);
+        const video = section.locator("video");
+        await video.waitFor({ state: "attached", timeout: 5_000 });
+        expect(await video.count()).toBe(1);
+        const source = video.locator("source");
+        expect(await source.count()).toBe(1);
+        expect(await source.getAttribute("src")).toBe(
+          expectedTourSources[step]
+        );
+        expect(await source.getAttribute("type")).toBe("video/mp4");
+        await mediaGate.waitFor(expectedTourSources[step]);
+        // Inspect a real pending HTMLVideoElement, not a mocked player or an
+        // asset-abort state that would already have invoked the fallback.
+        const state = await video.evaluate(element => {
+          const media = element as HTMLVideoElement;
+          return {
+            posterAttribute: media.getAttribute("poster"),
+            poster: media.poster,
+            preload: media.preload,
+            autoPlay: media.autoplay,
+            muted: media.muted,
+            playsInline: media.playsInline,
+            hasAutoPlay: media.hasAttribute("autoplay"),
+            hasPlaysInline: media.hasAttribute("playsinline"),
+            readyState: media.readyState,
+            error: media.error?.code ?? null,
+            classes: [...media.classList],
+          };
+        });
+        // showVideoPoster=false omits the attribute; the native poster property
+        // is the empty string. An explicitly empty attribute is harmless too.
+        expect(
+          state.posterAttribute === null || state.posterAttribute === ""
+        ).toBe(true);
+        expect(state.poster).toBe("");
+        expect(state.preload).toBe("auto");
+        expect(state.autoPlay).toBe(true);
+        // React sets muted as a live property, not a reflected HTML attribute.
+        expect(state.muted).toBe(true);
+        expect(state.playsInline).toBe(true);
+        expect(state.hasAutoPlay).toBe(true);
+        expect(state.hasPlaysInline).toBe(true);
+        expect(state.readyState).toBe(0);
+        expect(state.error).toBeNull();
+        expect(state.classes).toContain("object-contain");
+        expect(state.classes).not.toContain("object-cover");
+        // The navigation logo is outside the section and is not a loading still.
+        expect(await section.locator("img").count()).toBe(0);
+      } finally {
+        await mediaGate.release();
+        await page.close();
+      }
+    }
+  );
+  it("retains each card's intentional still fallback under real Chromium reduced motion", async () => {
+    const mediaGate = createMediaGate();
+    const page = await mount({ mediaGate, reducedMotion: "reduce" });
+    try {
+      expect(
+        await page.evaluate(
+          () => matchMedia("(prefers-reduced-motion: reduce)").matches
+        )
+      ).toBe(true);
+      for (let index = 0; index < TOUR_STEPS.length; index++) {
+        const step = TOUR_STEPS[index];
+        await select(page, index);
+        const section = page.locator(`[data-tour-step="${step}"]`);
+        const still = section.getByRole("img", { name: "Wren", exact: true });
+        await still.waitFor({ state: "attached", timeout: 5_000 });
+        const expectedStill = expectedTourStills[step];
+        expect(await still.getAttribute("src")).toBe(expectedStill);
+        await mediaGate.waitFor(expectedStill);
+        expect(await section.locator("video").count()).toBe(0);
+        expect(await section.locator("img").count()).toBe(1);
+        expect(await skip(page).isVisible()).toBe(true);
+      }
+    } finally {
+      await mediaGate.release();
+      await page.close();
+    }
+  });
+  it("retains each card's intentional still fallback after a genuine video request failure", async () => {
+    const mediaGate = createMediaGate();
+    const page = await mount({ mediaGate });
+    try {
+      expect(
+        await page.evaluate(
+          () => matchMedia("(prefers-reduced-motion: reduce)").matches
+        )
+      ).toBe(false);
+      for (let index = 0; index < TOUR_STEPS.length; index++) {
+        const step = TOUR_STEPS[index];
+        await select(page, index);
+        const section = page.locator(`[data-tour-step="${step}"]`);
+        await section
+          .locator("video")
+          .waitFor({ state: "attached", timeout: 5_000 });
+        const source = expectedTourSources[step];
+        await mediaGate.waitFor(source);
+        expect(await section.locator("img").count()).toBe(0);
+        // Abort the actual browser network request; never dispatch a synthetic
+        // error or claim that a pending/failed still image successfully decoded.
+        const failedRequest = page.waitForEvent("requestfailed", {
+          predicate: request => new URL(request.url()).pathname === source,
+          timeout: 5_000,
+        });
+        await mediaGate.abort(source);
+        expect((await failedRequest).failure()?.errorText).toContain(
+          "ERR_FAILED"
+        );
+        const still = section.getByRole("img", { name: "Wren", exact: true });
+        await still.waitFor({ state: "attached", timeout: 5_000 });
+        const expectedStill = expectedTourStills[step];
+        expect(await still.getAttribute("src")).toBe(expectedStill);
+        await mediaGate.waitFor(expectedStill);
+        expect(await section.locator("video").count()).toBe(0);
+        expect(await section.locator("img").count()).toBe(1);
+        expect(await skip(page).isVisible()).toBe(true);
+      }
+    } finally {
+      await mediaGate.release();
+      await page.close();
+    }
+  });
   it("has six named keyboard-activated cards, current state, middot progress and persistent direct Skip", async () => {
     const page = await mount();
     try {

@@ -29,20 +29,20 @@ const STEP_META: Record<
     fallbackStill: WREN_TOUR_MEDIA.intro.fallbackStill,
   },
   morning: {
-    wren: WREN_TOUR_MEDIA.morning.clip,
-    fallbackStill: WREN_TOUR_MEDIA.morning.fallbackStill,
+    wren: "perchedDoc",
+    fallbackStill: "siliconeLookingDown",
   },
   reentry: {
-    wren: WREN_TOUR_MEDIA.reentry.clip,
-    fallbackStill: WREN_TOUR_MEDIA.reentry.fallbackStill,
+    wren: "hoversThread",
+    fallbackStill: "siliconeThread",
   },
   evidence: {
-    wren: WREN_TOUR_MEDIA.evidence.clip,
-    fallbackStill: WREN_TOUR_MEDIA.evidence.fallbackStill,
+    wren: "hoversJournal",
+    fallbackStill: "siliconeJournal",
   },
   focus_sessions: {
-    wren: WREN_TOUR_MEDIA.focus_sessions.clip,
-    fallbackStill: WREN_TOUR_MEDIA.focus_sessions.fallbackStill,
+    wren: "weaving",
+    fallbackStill: "siliconeWatching",
   },
   invite: {
     wren: WREN_TOUR_MEDIA.invite.clip,
@@ -203,7 +203,10 @@ export default function TourPage() {
                     stage={false}
                     feather
                     featherDirection={step === "invite" ? "bottom" : "radial"}
-                    objectFit="cover"
+                    objectFit="contain"
+                    suppressInitialStill
+                    showVideoPoster={false}
+                    preload="auto"
                   />
                   <div className="space-y-3">
                     <p
@@ -519,7 +522,10 @@ function Header({
         size="sm"
         stage={false}
         feather
-        objectFit="cover"
+        objectFit="contain"
+        suppressInitialStill
+        showVideoPoster={false}
+        preload="auto"
       />
       <div className="space-y-1">
         <p
