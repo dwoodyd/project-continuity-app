@@ -1,0 +1,196 @@
+{
+  "routes": [
+    {
+      "path": "/onboarding"
+    },
+    {
+      "path": "/focus-mode"
+    },
+    {
+      "path": "/study"
+    },
+    {
+      "path": "/privacy"
+    },
+    {
+      "path": "/terms"
+    },
+    {
+      "path": "/changelog"
+    },
+    {
+      "path": "/wren/memory"
+    },
+    {
+      "path": "/release-notes"
+    },
+    {
+      "path": "/invite-gate"
+    },
+    {
+      "path": "/about-app"
+    },
+    {
+      "path": "/landing"
+    },
+    {
+      "path": "/tour"
+    },
+    {
+      "path": "/pricing"
+    },
+    {
+      "path": "/apply"
+    },
+    {
+      "path": "/waitlist"
+    },
+    {
+      "path": "/start-here"
+    },
+    {
+      "path": "/start"
+    },
+    {
+      "path": "/invite/:code"
+    },
+    {
+      "path": "/redeem-referral"
+    },
+    {
+      "path": "/intro"
+    },
+    {
+      "path": "/focus-companion"
+    },
+    {
+      "path": "/"
+    },
+    {
+      "path": "/welcome"
+    },
+    {
+      "path": "/vault"
+    },
+    {
+      "path": "/projects"
+    },
+    {
+      "path": "/projects/:id"
+    },
+    {
+      "path": "/weekly"
+    },
+    {
+      "path": "/compass"
+    },
+    {
+      "path": "/intelligence"
+    },
+    {
+      "path": "/clarity"
+    },
+    {
+      "path": "/evidence"
+    },
+    {
+      "path": "/resume-point"
+    },
+    {
+      "path": "/admin/invites"
+    },
+    {
+      "path": "/admin/feedback"
+    },
+    {
+      "path": "/admin/beta"
+    },
+    {
+      "path": "/admin/study"
+    },
+    {
+      "path": "/admin/onboarding"
+    },
+    {
+      "path": "/admin/applications"
+    },
+    {
+      "path": "/settings/assistant-protocol"
+    },
+    {
+      "path": "/settings"
+    },
+    {
+      "path": "/pro"
+    },
+    {
+      "path": "/pro/success"
+    },
+    {
+      "path": "/pro/cancel"
+    },
+    {
+      "path": "/scratch"
+    },
+    {
+      "path": "/ideas"
+    },
+    {
+      "path": "/emotional-cycle"
+    },
+    {
+      "path": "/founding-member"
+    },
+    {
+      "path": "/coworking"
+    },
+    {
+      "path": "/focus"
+    },
+    {
+      "path": "/hub"
+    },
+    {
+      "path": "/thread-locks"
+    },
+    {
+      "path": "/reading-bridge"
+    },
+    {
+      "path": "/check-ins/:id"
+    },
+    {
+      "path": "/check-ins"
+    },
+    {
+      "path": "/tasks/archive"
+    },
+    {
+      "path": "/capture/history"
+    },
+    {
+      "path": "/capture/:id/sort"
+    },
+    {
+      "path": "/capture"
+    },
+    {
+      "path": "/loops"
+    },
+    {
+      "path": "/read"
+    },
+    {
+      "path": "/waiting"
+    },
+    {
+      "path": "/threshold-plans"
+    },
+    {
+      "path": "/court"
+    },
+    {
+      "path": "/support"
+    }
+  ]
+}

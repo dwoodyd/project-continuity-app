@@ -49,7 +49,18 @@ function getRoomSnapshot(slug: string) {
 }
 
 export function initCoworkingWS(server: Server) {
-  const wss = new WebSocketServer({ server, path: "/ws/coworking" });
+  // In development Vite shares this HTTP server. A path-bound ws server
+  // rejects upgrades for other paths, including Vite's, causing reload loops.
+  // Claim only our own upgrades there; keep production's setup unchanged.
+  const wss = process.env.NODE_ENV === "development"
+    ? new WebSocketServer({ noServer: true })
+    : new WebSocketServer({ server, path: "/ws/coworking" });
+  if (process.env.NODE_ENV === "development") {
+    server.on("upgrade", (req, socket, head) => {
+      if (req.url?.split("?")[0] !== "/ws/coworking") return;
+      wss.handleUpgrade(req, socket, head, ws => wss.emit("connection", ws, req));
+    });
+  }
 
   wss.on("connection", async (ws: WebSocket, req: IncomingMessage) => {
     let currentRoomSlug: string | null = null;

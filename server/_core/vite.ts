@@ -5,6 +5,7 @@ import { nanoid } from "nanoid";
 import path from "path";
 import { createServer as createViteServer } from "vite";
 import viteConfig from "../../vite.config";
+import { nonceViteHtml } from "./previewHtmlNonce";
 
 export async function setupVite(app: Express, server: Server) {
   const serverOptions = {
@@ -38,7 +39,10 @@ export async function setupVite(app: Express, server: Server) {
         `src="/src/main.tsx"`,
         `src="/src/main.tsx?v=${nanoid()}"`
       );
-      const page = await vite.transformIndexHtml(url, template);
+      // Vite injects its refresh preamble and development styles inline. The
+      // existing Helmet nonce must authorize those trusted tags, and the meta
+      // tag lets Vite nonce later HMR styles. This path never serves production.
+      const page = nonceViteHtml(await vite.transformIndexHtml(url, template), res.locals.cspNonce);
       res.status(200).set({ "Content-Type": "text/html" }).end(page);
     } catch (e) {
       vite.ssrFixStacktrace(e as Error);

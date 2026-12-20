@@ -63,7 +63,7 @@ describe("Wren presence and distinct clean media", () => {
     expect(home).toContain("hour < 17");
   });
 
-  it("maps all fourteen public tour slides to unique visually reviewed clips without reusing a product surface or Today greeting source", () => {
+  it("preserves the approved tour media inventory and selects six distinct reviewed clips without changing Today", () => {
     const registry = source("client/src/lib/wrenClips.ts");
     const surfaces = extractClipAssignments(registry, "WREN_SURFACE_MEDIA");
     const greetingRotation = extractClipAssignments(registry, "WREN_TODAY_GREETING_MEDIA");
@@ -73,6 +73,8 @@ describe("Wren presence and distinct clean media", () => {
     expect(new Set(tour.map(({ clip }) => clip)).size).toBe(expectedSteps.length);
     expect(new Set([...greetingRotation, ...surfaces, ...tour].map(({ clip }) => clip)).size)
       .toBe(expectedSteps.length + surfaces.length + greetingRotation.length);
+    const activeSteps = ["intro", "morning", "reentry", "evidence", "focus_sessions", "invite"];
+    expect(new Set(tour.filter(({ surface }) => activeSteps.includes(surface)).map(({ clip }) => clip)).size).toBe(6);
 
     const verified = new Set(extractVerifiedClipKeys(registry));
     for (const { clip } of tour) expect(verified).toContain(clip);
@@ -102,8 +104,9 @@ describe("Wren presence and distinct clean media", () => {
     expect(focus).toContain("lookingup: \"lookingup\"");
     expect(focus).not.toContain("WREN_SURFACE_MEDIA");
     expect(tour).toContain("WREN_TOUR_MEDIA");
-    expect(tour).toContain("...STEP_META.focus_sessions");
-    expect(tour).toContain("...STEP_META.single_focus");
+    expect(tour).toContain("WREN_TOUR_MEDIA.focus_sessions.clip");
+    expect(tour).toContain("...STEP_META[step]");
+    expect(source("client/src/lib/tourModel.ts")).toContain("Single Focus Mode");
     expect(tour).not.toContain('wren="carryingThread"');
   });
 

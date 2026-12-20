@@ -5,6 +5,7 @@
 import { Link } from "wouter";
 import { PageMeta } from "@/components/PageMeta";
 import WrenPlayer from "@/components/WrenPlayer";
+import AppDiscoveryGuide from "@/components/AppDiscoveryGuide";
 import {
   ArrowRight,
   BarChart3,
@@ -169,6 +170,7 @@ export default function WelcomePage() {
               <p className="text-base text-muted-foreground leading-relaxed mb-8 max-w-lg mx-auto lg:mx-0">Coming back does not require rebuilding context. Your thread, notes, and next step are still here when you are ready. Start with the part of your space that meets this moment.</p>
               <Link href="/"><Button size="lg" className="gap-2 px-8 font-semibold shadow-lg text-sm" style={{ background: "oklch(0.72 0.14 72)", color: "oklch(0.12 0.03 264)" }}>Open Today <ArrowRight className="w-4 h-4" /></Button></Link>
               <p className="mt-5 text-xs text-muted-foreground">Return here anytime you need to re-find your footing.</p>
+              <a href="#app-guide" className="mt-3 inline-flex min-h-11 items-center rounded-md text-sm font-semibold text-primary underline underline-offset-4 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">Jump to the app guide</a>
             </div>
           </div>
         </div>
@@ -255,6 +257,8 @@ export default function WelcomePage() {
           </div>
         </div>
       </section>
+
+      <AppDiscoveryGuide />
 
       <section className="py-24 px-6 relative overflow-hidden" style={{ background: "var(--card)" }}>
         <FadeSection className="max-w-2xl mx-auto text-center relative">

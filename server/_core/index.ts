@@ -172,6 +172,9 @@ async function startServer() {
               `'nonce-${(res as any).locals.cspNonce}'`,
             "https://fonts.googleapis.com",
           ],
+          // React and the development inspector use style attributes. Nonces
+          // cannot authorize attributes; do not change the production policy.
+          styleSrcAttr: process.env.NODE_ENV === "production" ? null : ["'unsafe-inline'"],
           fontSrc: [
             "'self'",
             "https://fonts.gstatic.com",
