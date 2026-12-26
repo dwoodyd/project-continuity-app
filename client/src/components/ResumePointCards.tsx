@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, ChevronDown, ChevronUp, Inbox, Shuffle } from "lucide-react";
 
 export type ResumeChoice = { id?: string; slug?: string; category: string; title: string; nextAction: string };
@@ -8,16 +8,21 @@ export type ResumeDecisionInput = {
   randomSlug: string;
   startedSlug: string;
   path: "random_pick" | "reached_for";
+  startedSnapshot?: { id: string; title: string; category: string; nextAction: string };
 };
-type ResumeContext = {
+export type ResumeContext = {
   nearestHardDate: { hardDate: string; hardDateLabel: string | null; title: string } | null;
   choices: ResumeChoice[];
+  decisionChoices?: ResumeChoice[];
 };
 type IdentifiedChoice = ResumeChoice & { id: string; slug: string };
 type Decision = { id: string; pool: IdentifiedChoice[]; picked: IdentifiedChoice; alternatives: boolean };
 const categoryLabel: Record<string, string> = {
   work: "Work", home: "Home", health: "Health", money: "Money", creative: "Creative", people: "People", other: "Other",
 };
+
+const hasDecisionIdentity = (choice: ResumeChoice): choice is IdentifiedChoice =>
+  Boolean(choice.id?.trim() && choice.slug?.trim() && choice.title.trim() && choice.nextAction.trim());
 
 export function ResumePointCards({ context, onMoveToCapture, onStartDecision }: {
   context: ResumeContext | undefined;
@@ -29,27 +34,37 @@ export function ResumePointCards({ context, onMoveToCapture, onStartDecision }: 
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const startLock = useRef(false);
+
+  // The compact projection is intentionally unchanged; the decision pool is independent of it.
   const choices = (context?.choices ?? []).filter(choice => choice.nextAction.trim()).slice(0, 4);
+  const decisionPool = useMemo(
+    () => (context?.decisionChoices ?? context?.choices ?? []).filter(hasDecisionIdentity),
+    [context?.decisionChoices, context?.choices],
+  );
   const visibleChoices = expanded ? choices : choices.slice(0, 1);
-  const signature = choices.map(choice => `${choice.id}:${choice.slug}:${choice.title}:${choice.nextAction}`).join("\n");
-  const canDecide = !!onStartDecision && visibleChoices.length >= 3 && visibleChoices.every(choice => choice.id && choice.slug);
-  useEffect(() => { setDecision(null); setError(null); }, [signature]);
+  const signature = decisionPool.map(choice => `${choice.id}:${choice.slug}:${choice.category}:${choice.title}:${choice.nextAction}`).join("\n");
+  const canDecide = !!onStartDecision && decisionPool.length >= 2;
+
+  useEffect(() => {
+    setDecision(null);
+    setError(null);
+  }, [signature]);
 
   const pick = () => {
     if (!canDecide || startLock.current) return;
-    const pool = visibleChoices.map(choice => ({ ...choice })) as IdentifiedChoice[];
-    // A random suggestion only. No record is written until the member starts a thread.
+    const pool = decisionPool.map(choice => ({ ...choice }));
     const picked = pool[Math.floor(Math.random() * pool.length)];
     setError(null);
     setDecision({ id: crypto.randomUUID(), pool, picked, alternatives: false });
   };
+
   const start = async (choice: IdentifiedChoice, path: ResumeDecisionInput["path"]) => {
     if (!decision || !onStartDecision || startLock.current) return;
     startLock.current = true;
     setStarting(true);
     setError(null);
     try {
-      await onStartDecision({ decisionId: decision.id, offeredSlugs: decision.pool.map(thread => thread.slug), randomSlug: decision.picked.slug, startedSlug: choice.slug, path });
+      await onStartDecision({ decisionId: decision.id, offeredSlugs: decision.pool.map(thread => thread.slug), randomSlug: decision.picked.slug, startedSlug: choice.slug, path, startedSnapshot: { id: choice.id, title: choice.title, category: choice.category, nextAction: choice.nextAction } });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Couldn’t open and record that thread. Tap your choice to try again.");
     } finally {
@@ -57,7 +72,13 @@ export function ResumePointCards({ context, onMoveToCapture, onStartDecision }: 
       setStarting(false);
     }
   };
-  const toggleExpanded = () => { if (startLock.current) return; setExpanded(!expanded); setDecision(null); setError(null); };
+
+  const toggleExpanded = () => {
+    if (startLock.current) return;
+    setExpanded(value => !value);
+    setDecision(null);
+    setError(null);
+  };
 
   return (
     <section className="space-y-3 rounded-2xl border border-border bg-card p-4" aria-label="Resume Point" style={{ order: -7 }}>
@@ -81,18 +102,17 @@ export function ResumePointCards({ context, onMoveToCapture, onStartDecision }: 
             </div>)}
           </div> : (
             <div className="space-y-3" data-resume-decision data-decision-id={decision.id}>
-              {/* Immediate reveal for everyone: no roll, timer or animation to disable under reduced motion. */}
               <div className="rounded-xl border border-border bg-muted/20 p-3" role="status" aria-live="polite" data-resume-pick={decision.picked.slug}>
-                <p className="text-xs text-muted-foreground">A thread to try</p>
+                <p className="text-xs text-muted-foreground">Start here:</p>
                 <p className="mt-1 text-sm font-semibold text-foreground">{decision.picked.title}</p>
                 <p className="mt-1 text-sm leading-relaxed text-foreground/80">{decision.picked.nextAction}</p>
               </div>
               {!decision.alternatives ? <div className="flex flex-wrap gap-2">
-                <button type="button" disabled={starting} onClick={() => start(decision.picked, "random_pick")} className="inline-flex min-h-11 items-center rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-50">Yes, start this</button>
-                <button type="button" disabled={starting} onClick={() => setDecision({ ...decision, alternatives: true })} className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-sm font-medium text-foreground hover:bg-muted disabled:opacity-50">Actually, I'd rather…</button>
-              </div> : <div className="space-y-2" aria-label="Other threads from this card">
+                <button type="button" disabled={starting} aria-label="Yes, start this" onClick={() => start(decision.picked, "random_pick")} className="inline-flex min-h-11 items-center rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground disabled:opacity-50">Yes, start this</button>
+                <button type="button" disabled={starting} aria-label="Actually, I'd rather choose another open thread" onClick={() => setDecision({ ...decision, alternatives: true })} className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 text-sm font-medium text-foreground hover:bg-muted disabled:opacity-50">Actually, I'd rather…</button>
+              </div> : <div className="space-y-2" aria-label="Other open threads">
                 <p className="text-xs text-muted-foreground">Which one did you reach for?</p>
-                {decision.pool.filter(choice => choice.id !== decision.picked.id).map(choice => <button type="button" key={choice.id} disabled={starting} onClick={() => start(choice, "reached_for")} data-resume-alternative={choice.slug} className="block min-h-11 w-full rounded-xl border border-border p-3 text-left hover:bg-muted disabled:opacity-50">
+                {decision.pool.filter(choice => choice.id !== decision.picked.id).map(choice => <button type="button" key={choice.id} disabled={starting} onClick={() => start(choice, "reached_for")} data-resume-alternative={choice.slug} aria-label={`Start ${choice.title}: ${choice.nextAction}`} className="block min-h-11 w-full rounded-xl border border-border p-3 text-left hover:bg-muted disabled:opacity-50">
                   <span className="block text-sm font-semibold text-foreground">{choice.title}</span>
                   <span className="mt-1 block text-sm leading-relaxed text-muted-foreground">{choice.nextAction}</span>
                 </button>)}
@@ -102,9 +122,9 @@ export function ResumePointCards({ context, onMoveToCapture, onStartDecision }: 
             </div>
           )}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            {choices.length > 1 && <button type="button" disabled={starting} onClick={toggleExpanded} aria-expanded={expanded} className="inline-flex min-h-9 items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground disabled:opacity-50">{expanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}{expanded ? "Show one thread" : `More threads (${choices.length - 1})`}</button>}
-            <button type="button" onClick={onMoveToCapture} disabled={starting} className="inline-flex min-h-9 items-center gap-1.5 text-xs font-medium text-primary hover:underline disabled:opacity-50"><Inbox className="h-3.5 w-3.5" /> Take these to Capture</button>
-            {canDecide && !decision && <button type="button" onClick={pick} className="inline-flex min-h-9 items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"><Shuffle className="h-3.5 w-3.5" />Can't pick? Decide for me.</button>}
+            {choices.length > 1 && <button type="button" disabled={starting} onClick={toggleExpanded} aria-expanded={expanded} className="inline-flex min-h-11 items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground disabled:opacity-50">{expanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}{expanded ? "Show one thread" : `More threads (${choices.length - 1})`}</button>}
+            <button type="button" onClick={onMoveToCapture} disabled={starting} className="inline-flex min-h-11 items-center gap-1.5 text-xs font-medium text-primary hover:underline disabled:opacity-50"><Inbox className="h-3.5 w-3.5" /> Take these to Capture</button>
+            {canDecide && <button type="button" disabled={starting} onClick={pick} aria-label="Can't pick? Decide for me." className="inline-flex min-h-11 min-w-[44px] items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground disabled:opacity-50"><Shuffle className="h-3.5 w-3.5" />Can't pick? Decide for me.</button>}
           </div>
         </>
       )}

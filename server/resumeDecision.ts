@@ -18,10 +18,18 @@ const slugSchema = z.string().regex(THREAD_SLUG_PATTERN);
 export const startFromDecisionSchema = z
   .object({
     decisionId: z.string().uuid(),
-    offeredSlugs: z.array(slugSchema).min(3).max(6),
+    offeredSlugs: z.array(slugSchema).min(2).max(1000),
     randomSlug: slugSchema,
     startedSlug: slugSchema,
     path: z.enum(["random_pick", "reached_for"]),
+    // Optional only for compatibility with the previously deployed client.
+    // The persistent control always supplies the exact displayed start.
+    startedSnapshot: z.object({
+      id: z.string().uuid(),
+      title: z.string().min(1).max(80),
+      category: z.string().min(1).max(64),
+      nextAction: z.string().min(1).max(200),
+    }).strict().optional(),
   })
   .strict()
   .superRefine((input, ctx) => {
@@ -84,7 +92,7 @@ const metadataSchema = z
       })
       .strict(),
     randomThread: threadIdentitySchema,
-    offeredThreads: z.array(threadIdentitySchema).min(3).max(6),
+    offeredThreads: z.array(threadIdentitySchema).min(2).max(1000),
     path: z.enum(["random_pick", "reached_for"]),
     // UTC milliseconds; presentation alone localizes this factual record.
     startedAt: z.number().int().nonnegative(),
@@ -111,7 +119,7 @@ function snapshotChanged(): never {
   });
 }
 
-/** Pure validation of the exact currently displayed card, not the full thread list. */
+/** Pure validation of the exact currently displayed decision pool. */
 export function validateDecisionSnapshot(
   userId: number,
   input: StartFromDecisionInput,
@@ -120,12 +128,12 @@ export function validateDecisionSnapshot(
   startedAt: number
 ): DecisionMetadata {
   startFromDecisionSchema.parse(input);
-  const card = choices.slice(0, 4);
+  const card = choices;
   const offered = new Set(input.offeredSlugs);
-  // Exact set equality also rejects a subset of a stale four-choice card.
+  // Exact set equality rejects subsets, supersets, and stale decision pools.
   if (
     card.length !== offered.size ||
-    card.length < 3 ||
+    card.length < 2 ||
     new Set(card.map(choice => choice.slug)).size !== card.length
   )
     snapshotChanged();
@@ -147,8 +155,16 @@ export function validateDecisionSnapshot(
     )
       snapshotChanged();
   }
+  if (input.offeredSlugs.some(slug => !card.some(choice => choice.slug === slug)))
+    snapshotChanged();
   const selected = card.find(choice => choice.slug === input.startedSlug)!;
   const random = card.find(choice => choice.slug === input.randomSlug)!;
+  if (input.startedSnapshot && (
+    input.startedSnapshot.id !== selected.id ||
+    input.startedSnapshot.title !== selected.title ||
+    input.startedSnapshot.category !== selected.category ||
+    input.startedSnapshot.nextAction !== selected.nextAction
+  )) snapshotChanged();
   return metadataSchema.parse({
     schemaVersion: 1,
     decisionId: input.decisionId,
@@ -208,6 +224,12 @@ function matchesInput(
     data.path === input.path &&
     data.selectedThread.slug === input.startedSlug &&
     data.randomThread.slug === input.randomSlug &&
+    (!input.startedSnapshot || (
+      input.startedSnapshot.id === data.selectedThread.id &&
+      input.startedSnapshot.title === data.selectedThread.title &&
+      input.startedSnapshot.category === data.selectedThread.category &&
+      input.startedSnapshot.nextAction === data.selectedThread.nextAction
+    )) &&
     data.offeredThreads.length === input.offeredSlugs.length &&
     data.offeredThreads.every(
       (thread, index) => thread.slug === input.offeredSlugs[index]
@@ -246,7 +268,10 @@ export interface DecisionWriter {
     decisionId: string
   ): Promise<ContinuityEvent | null>;
   getOfferedThreads(userId: number, slugs: string[]): Promise<Thread[]>;
-  getFocusContext(userId: number): Promise<{ choices: DecisionCardChoice[] }>;
+  getFocusContext(userId: number): Promise<{
+    choices: DecisionCardChoice[];
+    decisionChoices?: DecisionCardChoice[];
+  }>;
   insertEvent(userId: number, metadata: DecisionMetadata): Promise<number>;
   readEvent(userId: number, eventId: number): Promise<ContinuityEvent | null>;
 }
@@ -294,7 +319,7 @@ export function createResumeDecisionService(
         const metadata = validateDecisionSnapshot(
           userId,
           input,
-          context.choices,
+          context.decisionChoices ?? context.choices,
           owned,
           now()
         );
@@ -423,10 +448,11 @@ export const decisionDatabaseStore: DecisionStore = {
                 and(eq(threads.userId, memberId), inArray(threads.slug, slugs))
               )
               .orderBy(asc(threads.id))
-              .limit(6)
               .for("update");
           },
-          getFocusContext: getFocusResumePointContext,
+          async getFocusContext(memberId) {
+            return getFocusResumePointContext(memberId);
+          },
           async insertEvent(memberId, metadata) {
             const [result] = await tx.insert(continuityEvents).values({
               userId: memberId,

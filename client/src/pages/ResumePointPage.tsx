@@ -28,7 +28,10 @@ export default function ResumePointPage() {
   const [editingSlug, setEditingSlug] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<Draft>(emptyDraft);
 
-  const refresh = () => utils.threads.list.invalidate();
+  const refresh = () => Promise.all([
+    utils.threads.list.invalidate(),
+    utils.threads.getFocusContext.invalidate(),
+  ]);
   const create = trpc.threads.create.useMutation({
     onSuccess: async () => { await refresh(); setDraft(emptyDraft()); setCreateOpen(false); notify.saved("Resume Point saved."); },
     onError: (error) => notify.error(error.message || "Couldn’t save that Resume Point."),

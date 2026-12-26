@@ -2628,6 +2628,13 @@ export async function getFocusResumePointContext(userId: number) {
       nextAction: thread.nextAction,
     })),
     resumeThreads: open.slice(0, 5).map((thread) => ({ title: thread.title, nextAction: thread.nextAction })),
+    decisionChoices: open.filter((thread) => thread.nextAction.trim()).map((thread) => ({
+      id: thread.id,
+      slug: thread.slug,
+      category: thread.category,
+      title: thread.title,
+      nextAction: thread.nextAction,
+    })),
   };
 }
 

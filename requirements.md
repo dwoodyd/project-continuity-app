@@ -6,7 +6,17 @@ This document records the current app product rules alongside the detailed histo
 
 Member-authored tasks remain in the durable task ledger until explicit member action; open work must not disappear after skipped days. Completed and archived tasks remain reachable, with member-controlled restore. Saved reflections and check-ins require visible retrieval and amendment. Confirm writes only after durable readback; verify persistence with uniquely tagged values, save, hard reload, and visible return.
 
-Keep the confirmed standalone PWA, iOS media serving, Today rotating Wren videos, neutral Focus landing, active Focus/body-doubling/PiP, watermark-free official Wren mappings, mobile bottom navigation, PayPal-only checkout, and device-local dates intact. Resume Point stays compact by default; Decide for Me uses only displayed card threads, starts the chosen thread directly, and records factual outcomes without scores.
+Keep the confirmed standalone PWA, iOS media serving, Today rotating Wren videos, neutral Focus landing, active Focus/body-doubling/PiP, watermark-free official Wren mappings, mobile bottom navigation, PayPal-only checkout, and device-local dates intact. Resume Point stays compact by default. Preserve working Manus authentication and existing member identities; the own-Google-client switch is on hold pending a proper account-linking migration.
+
+## Persistent Decide for Me
+
+On Today's Resume Point card, show “Can't pick? Decide for me.” whenever at least two member-owned open threads have a next action. Keep this control available in the default compact view, after a pick, after revealing alternatives, and on every return or reload. It is an in-card feature with no popup, permanent dismissal, automatic pick, or prerequisite expansion.
+
+Every tap independently picks from the open actionable threads, including multiple threads in the same category. A re-pick may select the same thread again and creates a fresh suggestion identity; it writes no evidence until the member actually starts a thread. Show “Start here:” with the real title and next action. Exclude parked threads, blank next actions, tasks and other members' data. The usual compact card and Focus context retain their existing presentation.
+
+“Yes, start this” opens only the chosen thread and its next action after its factual start record is durably saved and read back. “Actually, I'd rather…” reveals the other eligible threads with “Which one did you reach for?”; selecting one saves reached-for evidence and opens that thread directly. Preserve stable thread identities, ownership checks, idempotent retries, dated Evidence Log retrieval, and the existing no-score policy. Disable competing choices while a start is saving, and preserve a failed choice for retry.
+
+The chooser and its responses have keyboard activation, clear accessible names, and at least 44px touch targets. Picks reveal immediately, including with reduced motion, with no spinning, dice-roll, timer, or animation. Verify zero/one/two/many-thread eligibility, same-category threads, re-picking, navigation and revisits, stale choices, save failures, keyboard and phone layout, and tagged evidence save/hard-reload/readback in an isolated environment.
 
 ## Optional six-card app tour
 

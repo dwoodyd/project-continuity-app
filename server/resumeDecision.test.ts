@@ -77,14 +77,8 @@ const originalThreads = [
   thread(6, "second-work", "work"),
 ];
 function project(rows: Thread[]): DecisionCardChoice[] {
-  const categories = new Set<string>();
   return rows
-    .filter(row => {
-      if (row.parked || !row.nextAction.trim() || categories.has(row.category))
-        return false;
-      categories.add(row.category);
-      return true;
-    })
+    .filter(row => !row.parked && row.nextAction.trim())
     .map(({ id, slug, title, category, nextAction }) => ({
       id,
       slug,
@@ -95,7 +89,7 @@ function project(rows: Thread[]): DecisionCardChoice[] {
 }
 const input: StartFromDecisionInput = {
   decisionId,
-  offeredSlugs: ["proposal", "laundry", "sketch", "appointment"],
+  offeredSlugs: ["proposal", "laundry", "sketch", "appointment", "invoices", "second-work"],
   randomSlug: "proposal",
   startedSlug: "proposal",
   path: "random_pick",
@@ -244,7 +238,7 @@ describe("Decide for me input and exact card snapshot", () => {
       const data = metadataFor(value);
       expect(data.selectedThread.slug).toBe(value.startedSlug);
       expect(data.path).toBe(value.path);
-      expect(data.offeredThreads).toHaveLength(4);
+      expect(data.offeredThreads).toHaveLength(6);
     }
   );
 
@@ -255,11 +249,11 @@ describe("Decide for me input and exact card snapshot", () => {
     ["uppercase slug", { randomSlug: "Proposal" }],
     ["empty slug", { startedSlug: "" }],
     ["too long slug", { startedSlug: "a".repeat(65) }],
-    ["too few choices", { offeredSlugs: ["proposal", "laundry"] }],
-    ["too many choices", { offeredSlugs: ["a", "b", "c", "d", "e", "f", "g"] }],
+    ["too few choices", { offeredSlugs: ["proposal"] }],
+    ["too many choices", { offeredSlugs: Array.from({ length: 1001 }, (_, index) => `thread-${index}`) }],
     ["duplicates", { offeredSlugs: ["proposal", "laundry", "proposal"] }],
-    ["random outside offer", { randomSlug: "invoices" }],
-    ["started outside offer", { startedSlug: "invoices", path: "reached_for" }],
+    ["random outside offer", { randomSlug: "unknown-thread", startedSlug: "unknown-thread" }],
+    ["started outside offer", { startedSlug: "unknown-thread", path: "reached_for" }],
     ["random path mismatch", { startedSlug: "sketch" }],
     ["reached-for mismatch", { path: "reached_for" }],
     ["unsupported path", { path: "random_reveal" }],
@@ -335,13 +329,9 @@ describe("Decide for me input and exact card snapshot", () => {
     ).toThrow(/choices changed/);
   });
 
-  it("supports three choices but preserves the existing category rule and first-four cap", () => {
-    const three = originalThreads.slice(0, 3);
-    const value = { ...input, offeredSlugs: input.offeredSlugs.slice(0, 3) };
-    expect(
-      validateDecisionSnapshot(1, value, project(three), three, now)
-        .offeredThreads
-    ).toHaveLength(3);
+  it("accepts every open actionable thread, including same-category and beyond-four choices", () => {
+    const data = metadataFor();
+    expect(data.offeredThreads.map(thread => thread.slug)).toEqual(input.offeredSlugs);
     const dbSource = readFileSync(
       resolve(process.cwd(), "server/db.ts"),
       "utf8"
@@ -356,10 +346,77 @@ describe("Decide for me input and exact card snapshot", () => {
     expect(selection).toContain(
       "resumeThreads: open.slice(0, 5).map((thread) => ({ title: thread.title, nextAction: thread.nextAction }))"
     );
+    expect(selection).toContain("decisionChoices: open.filter((thread) => thread.nextAction.trim())");
   });
 });
 
 describe("confirmed decision persistence, retries and factual history", () => {
+  it("rejects an edited displayed start through the real service, without writing evidence", async () => {
+    const fixture = memoryStore();
+    const { id, title, category, nextAction } = originalThreads[0];
+    const value = { ...input, startedSnapshot: { id, title, category, nextAction } };
+    fixture.setThreads(originalThreads.map(row => row.slug === "proposal" ? { ...row, nextAction: "Changed on another device" } : row));
+    await expect(fixture.service.start(1, value)).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(fixture.events()).toEqual([]);
+    expect(fixture.writer.insertEvent).not.toHaveBeenCalled();
+  });
+
+  it("retries a displayed snapshot idempotently and rejects a different retry snapshot", async () => {
+    const fixture = memoryStore();
+    const { id, title, category, nextAction } = originalThreads[0];
+    const value = { ...input, startedSnapshot: { id, title, category, nextAction } };
+    const first = await fixture.service.start(1, value);
+    fixture.setThreads([]);
+    expect(await fixture.service.start(1, value)).toEqual(first);
+    await expect(fixture.service.start(1, { ...value, startedSnapshot: { ...value.startedSnapshot, nextAction: "A different accepted action" } })).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(fixture.events()).toHaveLength(1);
+  });
+
+  it.each(["random_pick", "reached_for"] as const)(
+    "saves a two-thread %s start and returns it through history",
+    async path => {
+      const fixture = memoryStore();
+      const two = originalThreads.slice(0, 2);
+      fixture.setThreads(two);
+      const value: StartFromDecisionInput = {
+        ...input,
+        offeredSlugs: two.map(row => row.slug),
+        startedSlug: path === "random_pick" ? two[0].slug : two[1].slug,
+        path,
+      };
+      expect(await fixture.service.start(1, value)).toEqual({
+        eventId: 17,
+        startedSlug: value.startedSlug,
+      });
+      expect(await fixture.service.history(1)).toMatchObject([
+        { decisionId, slug: value.startedSlug, path },
+      ]);
+      expect(JSON.parse(fixture.events()[0].metadata!).offeredThreads).toHaveLength(2);
+    }
+  );
+
+  it("keeps earlier three/four-thread evidence readable after widening the pool", async () => {
+    const fixture = memoryStore();
+    for (const count of [3, 4]) {
+      const rows = originalThreads.slice(0, count);
+      const value = {
+        ...input,
+        decisionId: count === 3 ? decisionId : otherDecisionId,
+        offeredSlugs: rows.map(row => row.slug),
+      };
+      fixture.seed(event(validateDecisionSnapshot(1, value, project(rows), rows, now), 1, count));
+    }
+    expect(await fixture.service.history(1)).toHaveLength(2);
+  });
+
+  it("records separate actual starts for fresh repeat-pick identities, never conflating outcomes", async () => {
+    const fixture = memoryStore();
+    await fixture.service.start(1, input);
+    await fixture.service.start(1, { ...reachedInput, decisionId: otherDecisionId });
+    expect(fixture.events()).toHaveLength(2);
+    expect((await fixture.service.history(1)).map(row => row.path)).toEqual(["reached_for", "random_pick"]);
+  });
+
   it.each([input, reachedInput])(
     "durably snapshots the actually started thread for $path without side effects",
     async value => {
@@ -666,7 +723,7 @@ describe("protected threads procedures", () => {
     });
     const lock = vi.spyOn(decisionDatabaseStore, "withMemberLock");
     const caller = threadsRouter.createCaller(context());
-    expect((await caller.getFocusContext()).choices).toHaveLength(5);
+    expect((await caller.getFocusContext()).choices).toHaveLength(6);
     expect(lock).not.toHaveBeenCalled();
     expect(getDb).not.toHaveBeenCalled();
   });
@@ -782,7 +839,7 @@ describe("database boundary bounds and non-evaluative writes", () => {
     const data = metadataFor(reachedInput);
     const fake = queryDb([
       [{ id: 1 }],
-      originalThreads.slice(0, 4),
+      originalThreads,
       [event(data)],
     ]);
     vi.mocked(getDb).mockResolvedValue(
@@ -791,11 +848,12 @@ describe("database boundary bounds and non-evaluative writes", () => {
     await decisionDatabaseStore.withMemberLock(1, async writer => {
       expect(
         await writer.getOfferedThreads(1, input.offeredSlugs)
-      ).toHaveLength(4);
+      ).toHaveLength(6);
       expect(await writer.insertEvent(1, data)).toBe(17);
       expect(await writer.readEvent(1, 17)).toEqual(event(data));
     });
-    expect(fake.calls[1]).toMatchObject({ limit: 6, lock: "update" });
+    expect(fake.calls[1]).toMatchObject({ lock: "update" });
+    expect(fake.calls[1].limit).toBeUndefined();
     expect(fake.sqlText(1).params).toEqual([1, ...input.offeredSlugs]);
     expect(fake.insert).toHaveBeenCalledTimes(1);
     expect(fake.values).toHaveBeenCalledWith({
