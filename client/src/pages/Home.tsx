@@ -1974,7 +1974,7 @@ export default function Home() {
     : hour < 17
       ? WREN_TODAY_GREETING_MEDIA.afternoon
       : WREN_TODAY_GREETING_MEDIA.evening;
-  const firstName = user?.name?.split(" ")[0] ?? "there";
+  const firstName = user?.name?.trim() || "there";
   // Unprocessed ideas badge count
   const pendingIdeaCount = pendingIdeas?.filter((i) => !i.resolvedStatus && i.parkedStatus).length ?? 0;
   const reentryModeActive = amnestyData?.needsAmnesty === true && !reentrySurfaceRestored;

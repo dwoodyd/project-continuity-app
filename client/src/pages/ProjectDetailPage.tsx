@@ -942,7 +942,7 @@ function WorkspaceChatTab({ projectId, projectTitle }: { projectId: number; proj
   const [input, setInput] = useState("");
   const bottomRef = useRef<HTMLDivElement>(null);
   const { user } = useAuth();
-  const firstName = user?.name?.split(" ")[0] ?? "there";
+  const firstName = user?.name?.trim() || "there";
   // Show Wren intro once ever per project (localStorage flag)
   const wrenKey = `wren_chat_intro_${projectId}`;
   const [showWrenIntro, setShowWrenIntro] = useState(() => !localStorage.getItem(wrenKey));

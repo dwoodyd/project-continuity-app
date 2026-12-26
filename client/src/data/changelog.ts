@@ -23,6 +23,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.1.2",
+    date: "2026-12-26",
+    title: "The name you choose stays with you",
+    summary: "Your onboarding name stays yours, with a simple way to change it in Settings.",
+    changes: [
+      { category: "fixed", text: "Signing back in keeps your saved app name instead of replacing it with the name from your sign-in provider." },
+      { category: "new", text: "Settings → Profile includes Name Wren calls you. Save a new name to update greetings and account labels throughout the app." },
+      { category: "improved", text: "Names with spaces are kept in full. A successful name save requires database readback, and a failed save keeps your draft for retry." },
+    ],
+  },
+  {
     version: "2.1.1",
     date: "2026-12-25",
     title: "Decide for me when you come back",

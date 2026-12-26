@@ -1177,7 +1177,7 @@ function OnboardingPageInner({ onDone }: { onDone?: () => void } = {}) {
 
   // Pre-fill name from auth
   useEffect(() => {
-    if (user?.name && !name) setName(user.name.split(" ")[0]);
+    if (user?.name && !name) setName(user.name);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.name]);
 

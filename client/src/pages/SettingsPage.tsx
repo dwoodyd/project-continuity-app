@@ -41,6 +41,7 @@ import { useNotifications } from "@/hooks/useNotifications";
 import { format } from "date-fns";
 import { PushPermissionInterstitial } from "@/components/PushPermissionInterstitial";
 import { ConnectedAssistantsCard } from "@/components/ConnectedAssistantsCard";
+import { ProfileNameEditor } from "@/components/ProfileNameEditor";
 
 // ─── Idea Processing Card ─────────────────────────────────────────────────────
 function IdeaProcessingCard({
@@ -710,19 +711,20 @@ export default function SettingsPage() {
         <div className="space-y-4">
           <div className="p-5 rounded-xl bg-card border border-border">
             <div className="flex items-center gap-4 mb-5">
-              <div className="w-12 h-12 rounded-full bg-foreground/10 flex items-center justify-center text-lg font-semibold text-foreground">
+              <div className="w-12 h-12 shrink-0 rounded-full bg-foreground/10 flex items-center justify-center text-lg font-semibold text-foreground">
                 {user?.name?.charAt(0) ?? "?"}
               </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <p className="font-semibold text-foreground">{user?.name ?? "User"}</p>
+              <div className="min-w-0">
+                <div className="flex min-w-0 items-center gap-2">
+                  <p className="min-w-0 break-words font-semibold text-foreground">{user?.name ?? "User"}</p>
                   {user?.isPro && (
-                    <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-500/20 text-amber-400 border border-amber-500/30">PRO</span>
+                    <span className="inline-flex shrink-0 items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-500/20 text-amber-400 border border-amber-500/30">PRO</span>
                   )}
                 </div>
-                <p className="text-sm text-muted-foreground">{user?.email ?? ""}</p>
+                <p className="break-words text-sm text-muted-foreground">{user?.email ?? ""}</p>
               </div>
             </div>
+            <ProfileNameEditor />
             <div className="space-y-3">
               <div className="flex items-center justify-between py-3 border-t border-border">
                 <div className="flex items-center gap-3">

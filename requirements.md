@@ -8,6 +8,14 @@ Member-authored tasks remain in the durable task ledger until explicit member ac
 
 Keep the confirmed standalone PWA, iOS media serving, Today rotating Wren videos, neutral Focus landing, active Focus/body-doubling/PiP, watermark-free official Wren mappings, mobile bottom navigation, PayPal-only checkout, and device-local dates intact. Resume Point stays compact by default. Preserve working Manus authentication and existing member identities; the own-Google-client switch is on hold pending a proper account-linking migration.
 
+## Member name and Wren personalization
+
+The name entered during onboarding is the member's durable display name throughout Continuary and the name Wren uses. Signing out, signing in, a provider-name change, hard reloads, and a different device must not replace a saved app name with an email or provider name. Provider identity may seed a new or genuinely unnamed account, but an existing nonblank name remains member-controlled. Keep the existing account ID, email, authentication, billing and saved data unchanged; this is a display-name setting, not a new login username or account migration.
+
+Settings → Profile offers an accessible “Name Wren calls you” field and an explicit Save name action. Accept a trimmed nonblank name of up to 100 characters, including spaces and Unicode. Confirm success only after database write and readback, then update the shared authenticated-user cache so greetings, account labels and Wren-facing context use the saved name without another login. Preserve an unsaved draft on query refresh or save failure, show a retryable inline error, prevent duplicate saves, and keep phone controls at least 44px tall. Use the complete chosen name rather than silently splitting at the first space.
+
+Verify a uniquely tagged onboarding name, save and hard-reload visible return, then sign out and exercise the real callback handler with a differing provider name in an isolated environment. Repeat after an explicit Settings rename, including another session/device and personal greetings. Prove other members cannot be renamed and that failed writes cannot show success. Do not attempt to reconstruct already-overwritten historical names or modify a real member's profile during testing.
+
 ## Persistent Decide for Me
 
 On Today's Resume Point card, show “Can't pick? Decide for me.” whenever at least two member-owned open, unparked threads exist, including the calm “You came back” re-entry state without selecting Show full dashboard. Also offer the same chooser on `/resume-point` when viewing all open threads; keep it off the focused single-thread and editor views. A named next action is optional and must not gate the control or eligibility. Keep this control available in the default compact view, after a pick, after revealing alternatives, and on every return or reload. It is an in-card feature with no popup, permanent dismissal, automatic pick, or prerequisite expansion.

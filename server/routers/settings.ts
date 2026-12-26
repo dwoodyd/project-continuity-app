@@ -11,6 +11,8 @@ import {
   jsonObject, mergeNavigationLayout, normalizeNavigationLayout,
 } from "../../shared/navigationLayout";
 
+const memberNameSchema = z.string().trim().min(1).max(100);
+
 const navigationExpandedSchema = z.object({
   work: z.boolean().optional(),
   reflect: z.boolean().optional(),
@@ -99,9 +101,13 @@ export const settingsRouter = router({
     };
   }),
 
+  updateName: protectedProcedure
+    .input(z.object({ name: memberNameSchema }).strict())
+    .mutation(({ ctx, input }) => updateUserName(ctx.user.id, input.name)),
+
   completeOnboarding: protectedProcedure
     .input(z.object({
-      name: z.string().min(1).max(100).optional(),
+      name: memberNameSchema.optional(),
       workTypes: z.array(z.string().max(100)),
       distractionPatterns: z.array(z.string().max(200)),
       focusHoursStart: z.string().max(10),
@@ -116,8 +122,8 @@ export const settingsRouter = router({
       preferredFocusHours: z.enum(["morning", "midday", "afternoon", "evening", "varies"]).optional(),
     }))
     .mutation(async ({ ctx, input }) => {
-      if (input.name?.trim()) {
-        await updateUserName(ctx.user.id, input.name.trim());
+      if (input.name !== undefined) {
+        await updateUserName(ctx.user.id, input.name);
       }
       const profileData: Record<string, unknown> = {
         workTypes: JSON.stringify(input.workTypes),

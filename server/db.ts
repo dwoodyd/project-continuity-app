@@ -151,7 +151,13 @@ export async function upsertUser(user: InsertUser): Promise<void> {
     if (value === undefined) continue;
     const normalized = value ?? null;
     values[field] = normalized;
-    updateSet[field] = normalized;
+    // Provider identity only seeds new or genuinely unnamed accounts. Decide
+    // inside the duplicate-key write so a concurrent chosen-name save cannot
+    // be overwritten by a stale read during sign-in. REGEXP includes tabs and
+    // line breaks, which MySQL's default TRIM alone would not consider blank.
+    updateSet[field] = field === "name"
+      ? sql`CASE WHEN ${users.name} IS NULL OR ${users.name} REGEXP ${"^[[:space:]]*$"} THEN ${normalized} ELSE ${users.name} END`
+      : normalized;
   }
   if (user.lastSignedIn !== undefined) {
     values.lastSignedIn = user.lastSignedIn;
@@ -169,10 +175,15 @@ export async function getUserByOpenId(openId: string) {
   return result[0];
 }
 
-export async function updateUserName(userId: number, name: string): Promise<void> {
+export async function updateUserName(userId: number, name: string): Promise<{ name: string }> {
   const db = await getDb();
-  if (!db) return;
+  if (!db) throw new Error("Database not available");
   await db.update(users).set({ name }).where(eq(users.id, userId));
+  const [saved] = await db.select({ name: users.name }).from(users)
+    .where(eq(users.id, userId)).limit(1);
+  if (!saved) throw new Error("Member not found after saving name");
+  if (saved.name !== name) throw new Error("Member name write could not be verified");
+  return { name: saved.name };
 }
 
 export async function markWelcomeNotified(userId: number): Promise<void> {
