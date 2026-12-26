@@ -23,6 +23,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.1.1",
+    date: "2026-12-25",
+    title: "Decide for me when you come back",
+    summary: "Choose an open thread directly from your return brief or the all-threads Resume Point page.",
+    changes: [
+      { category: "fixed", text: "Can't pick? Decide for me is available in Today's You came back view without opening the full dashboard." },
+      { category: "improved", text: "The all-threads Resume Point page offers the same chooser. Single-thread and editing views stay focused." },
+      { category: "improved", text: "Two or more open threads qualify, including empty and whitespace-only next actions. Direct opening, first-action naming and saved start evidence use the same flow everywhere." },
+    ],
+  },
+  {
     version: "2.1",
     date: "2026-12-25",
     title: "Decide for me, whenever you need it",

@@ -98,6 +98,7 @@ import { BentoCard } from "@/components/BentoCard";
 import { useTransitionSound } from "@/hooks/useTransitionSound";
 import { PageMeta } from "@/components/PageMeta";
 import { ResumePointCards } from "@/components/ResumePointCards";
+import { useResumeDecisionStart } from "@/hooks/useResumeDecisionStart";
 import {
   DASHBOARD_MODULES,
   normalizeDashboardLayout,
@@ -1374,8 +1375,16 @@ export default function Home() {
   const { data: activeProjects } = trpc.projects.listActive.useQuery(undefined, { enabled: authed });
   const { data: pausedProjects } = trpc.projects.listPaused.useQuery(undefined, { enabled: authed });
   const { data: resumePointContext } = trpc.threads.getFocusContext.useQuery(undefined, { enabled: authed, staleTime: 60_000, refetchOnMount: "always" });
-  const startResumeDecision = trpc.threads.startFromDecision.useMutation();
+  const startResumeDecision = useResumeDecisionStart();
   const utils = trpc.useUtils();
+  const resumePointCard = <ResumePointCards
+    context={resumePointContext}
+    onStartDecision={startResumeDecision}
+    onMoveToCapture={() => {
+      try { sessionStorage.setItem("continuary-resume-capture", JSON.stringify(resumePointContext?.choices ?? [])); } catch {}
+      navigate("/capture");
+    }}
+  />;
   const { data: dashboardLayoutData } = trpc.settings.getDashboardLayout.useQuery(undefined, {
     enabled: authed,
     staleTime: 5 * 60 * 1000,
@@ -2160,6 +2169,7 @@ export default function Home() {
               <ChevronRight className="h-4 w-4" aria-hidden="true" />
             </button>
           </IntroWrenScene>
+          {resumePointCard}
           <a
             href="/read"
             className="self-center text-sm font-medium text-primary underline underline-offset-4"
@@ -2656,26 +2666,7 @@ export default function Home() {
         <a href="/check-ins" className="text-muted-foreground hover:text-foreground hover:underline">History</a>
         <a href="/tasks/archive" className="text-muted-foreground hover:text-foreground hover:underline">Task Archive / Restore</a>
       </nav>
-      <ResumePointCards
-        context={resumePointContext}
-        onStartDecision={async (input) => {
-          const { nameFirstAction, ...decisionInput } = input;
-          try {
-            const result = await startResumeDecision.mutateAsync(decisionInput);
-            void utils.threads.getDecisionHistory.invalidate();
-            navigate(`/resume-point?thread=${encodeURIComponent(result.startedSlug)}${nameFirstAction ? "&nameAction=1" : ""}`);
-          } catch (error) {
-            if ((error as { data?: { code?: string } }).data?.code === "CONFLICT") {
-              void utils.threads.getFocusContext.invalidate();
-            }
-            throw error;
-          }
-        }}
-        onMoveToCapture={() => {
-          try { sessionStorage.setItem("continuary-resume-capture", JSON.stringify(resumePointContext?.choices ?? [])); } catch {}
-          navigate("/capture");
-        }}
-      />
+      {resumePointCard}
 
       {/* ── Reading Bridge first-time prompt ─────────────────────────────── */}
       {showRbPrompt && (

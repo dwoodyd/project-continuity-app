@@ -4,6 +4,8 @@ import { useLocation, useSearch } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { ResumePointCards, type ResumeContext } from "@/components/ResumePointCards";
+import { useResumeDecisionStart } from "@/hooks/useResumeDecisionStart";
 import notify from "@/lib/notify";
 import { trpc } from "@/lib/trpc";
 
@@ -24,6 +26,7 @@ export default function ResumePointPage() {
   const nameFirstAction = new URLSearchParams(search).get("nameAction") === "1";
   const openedActionEditor = useRef<string | null>(null);
   const utils = trpc.useUtils();
+  const startResumeDecision = useResumeDecisionStart();
   const { data: threads, isLoading, isFetching, isFetchedAfterMount, error } = trpc.threads.list.useQuery(undefined, { refetchOnMount: "always" });
   const [createOpen, setCreateOpen] = useState(false);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
@@ -52,6 +55,20 @@ export default function ResumePointPage() {
   const visible = useMemo(() => threads?.filter((thread) => !thread.parked) ?? [], [threads]);
   const parked = useMemo(() => threads?.filter((thread) => thread.parked) ?? [], [threads]);
   const shownThreads = selectedSlug ? visible.filter(thread => thread.slug === selectedSlug) : visible;
+  const resumeContext = useMemo<ResumeContext>(() => {
+    const decisionChoices = visible.map(({ id, slug, category, title, nextAction }) => ({ id, slug, category, title, nextAction }));
+    // Match the existing compact category projection, without narrowing the decision pool.
+    const namedByCategory = new Map<string, (typeof decisionChoices)[number]>();
+    for (const choice of decisionChoices) {
+      if (choice.nextAction.trim() && !namedByCategory.has(choice.category)) namedByCategory.set(choice.category, choice);
+    }
+    const nearest = visible.filter(thread => thread.hardDate).sort((a, b) => a.hardDate!.localeCompare(b.hardDate!))[0];
+    return {
+      nearestHardDate: nearest ? { hardDate: nearest.hardDate!, hardDateLabel: nearest.hardDateLabel, title: nearest.title } : null,
+      choices: Array.from(namedByCategory.values()),
+      decisionChoices,
+    };
+  }, [visible]);
   useEffect(() => {
     if (!nameFirstAction || !selectedSlug || openedActionEditor.current === selectedSlug || isFetching || !isFetchedAfterMount || error) return;
     const thread = threads?.find(thread => thread.slug === selectedSlug && !thread.parked);
@@ -113,6 +130,15 @@ export default function ResumePointPage() {
         </div>
         {createOpen && <ThreadForm draft={draft} setDraft={setDraft} submitLabel="Save Resume Point" pending={create.isPending} onSubmit={() => create.mutate({ title: draft.title, state: draft.state, nextAction: draft.nextAction, category: draft.category, hardDate: draft.hardDate || null, hardDateLabel: draft.hardDateLabel || null })} />}
       </div>}
+
+      {!selectedSlug && !createOpen && !editingSlug && !isFetching && isFetchedAfterMount && !error && visible.length >= 2 && <ResumePointCards
+        context={resumeContext}
+        onStartDecision={startResumeDecision}
+        onMoveToCapture={() => {
+          try { sessionStorage.setItem("continuary-resume-capture", JSON.stringify(resumeContext.choices)); } catch {}
+          navigate("/capture");
+        }}
+      />}
 
       {isLoading ? <p className="text-sm text-muted-foreground">Opening your Resume Point…</p> : selectedSlug && shownThreads.length === 0 ? (
         <p className="rounded-xl border border-border p-4 text-sm text-muted-foreground">This thread is not currently open. It may be parked. <a href="/resume-point" className="text-primary hover:underline">Open all threads</a> to find it.</p>
