@@ -78,7 +78,7 @@ const originalThreads = [
 ];
 function project(rows: Thread[]): DecisionCardChoice[] {
   return rows
-    .filter(row => !row.parked && row.nextAction.trim())
+    .filter(row => !row.parked)
     .map(({ id, slug, title, category, nextAction }) => ({
       id,
       slug,
@@ -297,7 +297,7 @@ describe("Decide for me input and exact card snapshot", () => {
   it.each([
     ["foreign", { userId: 2 }],
     ["parked", { parked: true }],
-    ["blank action", { nextAction: "  " }],
+    ["stale action changed to blank", { nextAction: "  " }],
     ["changed ID", { id: "20000000-0000-4000-8000-000000000001" }],
     ["changed title", { title: "Renamed" }],
     ["changed category", { category: "people" }],
@@ -329,7 +329,7 @@ describe("Decide for me input and exact card snapshot", () => {
     ).toThrow(/choices changed/);
   });
 
-  it("accepts every open actionable thread, including same-category and beyond-four choices", () => {
+  it("accepts every open thread, including same-category and beyond-four choices", () => {
     const data = metadataFor();
     expect(data.offeredThreads.map(thread => thread.slug)).toEqual(input.offeredSlugs);
     const dbSource = readFileSync(
@@ -346,8 +346,431 @@ describe("Decide for me input and exact card snapshot", () => {
     expect(selection).toContain(
       "resumeThreads: open.slice(0, 5).map((thread) => ({ title: thread.title, nextAction: thread.nextAction }))"
     );
-    expect(selection).toContain("decisionChoices: open.filter((thread) => thread.nextAction.trim())");
+    expect(selection).toContain("decisionChoices: open.map((thread) => ({");
   });
+});
+
+describe("Decide for me thread-combination service coverage", () => {
+  const pools: Array<{ name: string; rows: Thread[] }> = [
+    {
+      name: "same-category pair",
+      rows: [thread(21, "work-one", "work"), thread(22, "work-two", "work")],
+    },
+    {
+      name: "mixed pair",
+      rows: [thread(23, "mixed-work", "work"), thread(24, "mixed-home", "home")],
+    },
+    {
+      name: "skewed-category triple",
+      rows: [
+        thread(25, "skew-work-one", "work"),
+        thread(26, "skew-work-two", "work"),
+        thread(27, "skew-health", "health"),
+      ],
+    },
+    {
+      name: "seven categories",
+      rows: (["work", "home", "health", "money", "creative", "people", "other"] as const)
+        .map((category, index) => thread(30 + index, `category-${category}`, category)),
+    },
+    {
+      name: "larger same-category pool",
+      rows: Array.from({ length: 12 }, (_, index) =>
+        thread(40 + index, `large-work-${index + 1}`, "work")
+      ),
+    },
+    {
+      name: "all-empty next actions",
+      rows: [
+        thread(90, "empty-work", "work", { nextAction: "" }),
+        thread(91, "empty-home", "home", { nextAction: "" }),
+      ],
+    },
+    {
+      name: "mixed named, empty and whitespace next actions",
+      rows: [
+        thread(92, "mixed-named", "work"),
+        thread(93, "mixed-empty", "work", { nextAction: "" }),
+        thread(94, "mixed-whitespace", "home", { nextAction: " \t " }),
+      ],
+    },
+    {
+      name: "all-whitespace next actions",
+      rows: [
+        thread(95, "spaces-work", "work", { nextAction: "  " }),
+        thread(96, "whitespace-home", "home", { nextAction: "\t\n" }),
+      ],
+    },
+    {
+      name: "duplicate titles with distinct identities and actions",
+      rows: [
+        thread(60, "review-budget", "work", { title: "Review", nextAction: "Open the budget draft" }),
+        thread(61, "review-notes", "work", { title: "Review", nextAction: "Read the meeting notes" }),
+        thread(62, "review-repairs", "home", { title: "Review", nextAction: "Check the repair estimate" }),
+      ],
+    },
+  ];
+  const paths = ["random_pick", "reached_for"] as const;
+  const cases = pools.flatMap(({ name, rows }) =>
+    rows.flatMap((selected, index) =>
+      paths.map(path => ({
+        name,
+        rows,
+        selected,
+        random: path === "random_pick" ? selected : rows[(index + 1) % rows.length],
+        path,
+      }))
+    )
+  );
+
+  it.each(cases)(
+    "$name: saves $selected.slug via $path without conflating records",
+    async ({ rows, selected, random, path }) => {
+      const fixture = memoryStore();
+      fixture.setThreads(rows);
+      const { id, title, category, nextAction } = selected;
+      const value: StartFromDecisionInput = {
+        decisionId,
+        offeredSlugs: rows.map(row => row.slug),
+        randomSlug: random.slug,
+        startedSlug: selected.slug,
+        path,
+        startedSnapshot: { id, title, category, nextAction },
+      };
+
+      expect(await fixture.service.start(1, value)).toEqual({
+        eventId: 17,
+        startedSlug: selected.slug,
+      });
+      expect(fixture.events()).toHaveLength(1);
+      expect(JSON.parse(fixture.events()[0].metadata!)).toEqual({
+        schemaVersion: 1,
+        decisionId,
+        selectedThread: { id, slug: selected.slug, title, category, nextAction },
+        randomThread: { id: random.id, slug: random.slug },
+        offeredThreads: rows.map(({ id, slug }) => ({ id, slug })),
+        path,
+        startedAt: now,
+      });
+      expect(fixture.writer.getOfferedThreads).toHaveBeenCalledWith(1, value.offeredSlugs);
+      expect(fixture.writer.insertEvent).toHaveBeenCalledTimes(1);
+      fixture.setThreads([]);
+      expect(await fixture.service.history(1)).toEqual([
+        {
+          eventId: 17,
+          decisionId,
+          threadId: id,
+          slug: selected.slug,
+          title,
+          category,
+          nextAction,
+          path,
+          startedAt: now,
+        },
+      ]);
+      expect(getDb).not.toHaveBeenCalled();
+    }
+  );
+
+  it("keeps all duplicate-title starts separate in one saved history", async () => {
+    const fixture = memoryStore();
+    const rows = pools[pools.length - 1].rows;
+    fixture.setThreads(rows);
+    const starts = cases.filter(value => value.rows === rows);
+    const expected = [];
+    for (const [index, { selected, random, path }] of starts.entries()) {
+      const id = `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`;
+      const { title, category, nextAction } = selected;
+      const result = await fixture.service.start(1, {
+        decisionId: id,
+        offeredSlugs: rows.map(row => row.slug),
+        randomSlug: random.slug,
+        startedSlug: selected.slug,
+        startedSnapshot: { id: selected.id, title, category, nextAction },
+        path,
+      });
+      expect(result).toEqual({ eventId: 17 + index, startedSlug: selected.slug });
+      expect(JSON.parse(fixture.events()[index].metadata!)).toMatchObject({
+        decisionId: id,
+        selectedThread: project([selected])[0],
+        randomThread: { id: random.id, slug: random.slug },
+        offeredThreads: rows.map(({ id, slug }) => ({ id, slug })),
+        path,
+      });
+      expected.push({
+        eventId: result.eventId,
+        decisionId: id,
+        threadId: selected.id,
+        slug: selected.slug,
+        title,
+        category,
+        nextAction,
+        path,
+        startedAt: now,
+      });
+    }
+    expect(fixture.events()).toHaveLength(starts.length);
+    fixture.setThreads([]);
+    expect(await fixture.service.history(1)).toEqual(expected.reverse());
+    expect(getDb).not.toHaveBeenCalled();
+  });
+
+  it.each(paths)(
+    "uses explicit full decisionChoices rather than compact choices for %s",
+    async path => {
+      const fixture = memoryStore();
+      const rows = originalThreads;
+      const full = project(rows);
+      const compact = full.slice(0, 4);
+      vi.mocked(fixture.writer.getFocusContext).mockResolvedValue({
+        choices: compact,
+        decisionChoices: full,
+      });
+      const selected = full[full.length - 1];
+      const random = path === "random_pick" ? selected : full[0];
+      const { id, title, category, nextAction } = selected;
+      const value: StartFromDecisionInput = {
+        ...input,
+        startedSlug: selected.slug,
+        randomSlug: random.slug,
+        startedSnapshot: { id, title, category, nextAction },
+        path,
+      };
+      expect(await fixture.service.start(1, value)).toEqual({ eventId: 17, startedSlug: selected.slug });
+      expect(JSON.parse(fixture.events()[0].metadata!)).toEqual({
+        schemaVersion: 1,
+        decisionId,
+        selectedThread: selected,
+        randomThread: { id: random.id, slug: random.slug },
+        offeredThreads: full.map(({ id, slug }) => ({ id, slug })),
+        path,
+        startedAt: now,
+      });
+      expect(await fixture.service.history(1)).toEqual([
+        { eventId: 17, decisionId, threadId: id, slug: selected.slug, title, category, nextAction, path, startedAt: now },
+      ]);
+      expect(getDb).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each(paths)("rejects a compact-only offer when full decisionChoices exist for %s", async path => {
+    const fixture = memoryStore();
+    const full = project(originalThreads);
+    const compact = full.slice(0, 4);
+    vi.mocked(fixture.writer.getFocusContext).mockResolvedValue({ choices: compact, decisionChoices: full });
+    await expect(fixture.service.start(1, {
+      ...input,
+      offeredSlugs: compact.map(row => row.slug),
+      startedSlug: path === "random_pick" ? compact[0].slug : compact[1].slug,
+      path,
+    })).rejects.toMatchObject({ code: "CONFLICT", message: expect.stringContaining("choices changed") });
+    expect(fixture.events()).toEqual([]);
+    expect(fixture.writer.insertEvent).not.toHaveBeenCalled();
+    expect(await fixture.service.history(1)).toEqual([]);
+    expect(getDb).not.toHaveBeenCalled();
+  });
+
+  it("does not fall back to compact choices when explicit decisionChoices are empty", async () => {
+    const fixture = memoryStore();
+    vi.mocked(fixture.writer.getFocusContext).mockResolvedValue({
+      choices: project(originalThreads),
+      decisionChoices: [],
+    });
+    await expect(fixture.service.start(1, input)).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(fixture.events()).toEqual([]);
+    expect(fixture.writer.insertEvent).not.toHaveBeenCalled();
+    expect(getDb).not.toHaveBeenCalled();
+  });
+
+  const changes: Array<{ name: string; change: (rows: Thread[], selectedSlug: string) => Thread[] }> = [
+    { name: "an unselected record is deleted", change: rows => rows.filter(row => row.slug !== "laundry") },
+    { name: "an unselected record is parked", change: rows => rows.map(row => row.slug === "laundry" ? { ...row, parked: true } : row) },
+    { name: "a same-category replacement preserves the pool size", change: rows => rows.map(row => row.slug === "laundry" ? thread(80, "replacement-home", "home") : row) },
+    { name: "a new same-category record joins the pool", change: rows => [...rows, thread(81, "new-work", "work")] },
+    { name: "only the selected record remains", change: (rows, selectedSlug) => rows.filter(row => row.slug === selectedSlug) },
+  ];
+  it.each(changes.flatMap(change => paths.map(path => ({ ...change, path }))))(
+    "rejects stale $path offers when $name without saving history",
+    async ({ change, path }) => {
+      const fixture = memoryStore();
+      const value = path === "random_pick" ? input : reachedInput;
+      fixture.setThreads(change(originalThreads, value.startedSlug));
+      await expect(fixture.service.start(1, value)).rejects.toMatchObject({
+        code: "CONFLICT",
+        message: expect.stringContaining("choices changed"),
+      });
+      expect(fixture.events()).toEqual([]);
+      expect(fixture.writer.insertEvent).not.toHaveBeenCalled();
+      expect(await fixture.service.history(1)).toEqual([]);
+      expect(getDb).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each(paths)("keeps an unselected thread eligible after its action becomes blank for %s", async path => {
+    const fixture = memoryStore();
+    const value = path === "random_pick" ? input : reachedInput;
+    fixture.setThreads(originalThreads.map(row => row.slug === "laundry" ? { ...row, nextAction: "  " } : row));
+    expect(await fixture.service.start(1, value)).toEqual({ eventId: 17, startedSlug: value.startedSlug });
+    expect(JSON.parse(fixture.events()[0].metadata!).offeredThreads.map((row: { slug: string }) => row.slug)).toEqual(input.offeredSlugs);
+    expect(fixture.writer.insertEvent).toHaveBeenCalledTimes(1);
+    expect(await fixture.service.history(1)).toMatchObject([{ slug: value.startedSlug, path }]);
+    expect(getDb).not.toHaveBeenCalled();
+  });
+});
+
+describe("action-less starts preserve raw facts and protected boundaries", () => {
+  const paths = ["random_pick", "reached_for"] as const;
+  const blanks = ["", "  ", "\t\n"];
+  const cases = blanks.flatMap(nextAction => paths.map(path => ({ nextAction, path })));
+
+  function blankStart(nextAction: string, path: StartFromDecisionInput["path"]) {
+    const rows = originalThreads.slice(0, 2).map(row => ({ ...row, nextAction }));
+    const selected = rows[path === "random_pick" ? 0 : 1];
+    const { id, title, category } = selected;
+    const value: StartFromDecisionInput = {
+      ...input,
+      offeredSlugs: rows.map(row => row.slug),
+      startedSlug: selected.slug,
+      path,
+      startedSnapshot: { id, title, category, nextAction },
+    };
+    return { rows, selected, value };
+  }
+
+  it.each(cases)("accepts an exact raw '$nextAction' snapshot through $path", ({ nextAction, path }) => {
+    const { rows, selected, value } = blankStart(nextAction, path);
+    expect(startFromDecisionSchema.parse(value)).toEqual(value);
+    const data = validateDecisionSnapshot(1, value, project(rows), rows, now);
+    expect(data.selectedThread).toEqual(project([selected])[0]);
+    expect(data.selectedThread.nextAction).toBe(nextAction);
+    expect(data.offeredThreads).toEqual(rows.map(({ id, slug }) => ({ id, slug })));
+  });
+
+  it.each([undefined, null, 0, "a".repeat(201)])("still rejects missing, non-string and oversized snapshot actions (%s)", nextAction => {
+    const { value } = blankStart("", "random_pick");
+    expect(startFromDecisionSchema.safeParse({
+      ...value,
+      startedSnapshot: { ...value.startedSnapshot, nextAction },
+    }).success).toBe(false);
+  });
+
+  const invalidRows: Array<{ name: string; changes: Partial<Thread> }> = [
+    { name: "foreign ownership", changes: { userId: 2 } },
+    { name: "parked status", changes: { parked: true } },
+    { name: "changed stable ID", changes: { id: "20000000-0000-4000-8000-000000000001" } },
+    { name: "changed title", changes: { title: "Edited title" } },
+    { name: "changed category", changes: { category: "people" } },
+    { name: "a different raw blank action", changes: { nextAction: "  " } },
+  ];
+  it.each(invalidRows.flatMap(change => paths.map(path => ({ ...change, path }))))(
+    "rejects $name even for an unselected action-less $path choice",
+    ({ changes, path }) => {
+      const { rows, selected, value } = blankStart("", path);
+      const owned = rows.map(row => row.slug !== selected.slug ? { ...row, ...changes } : row);
+      expect(() => validateDecisionSnapshot(1, value, project(rows), owned, now)).toThrow(/choices changed/);
+    }
+  );
+
+  it.each(cases)("durably reads and retries exact '$nextAction' evidence for $path without mutating threads", async ({ nextAction, path }) => {
+    const fixture = memoryStore();
+    const { rows, selected, value } = blankStart(nextAction, path);
+    const before = structuredClone(rows);
+    fixture.setThreads(rows);
+    const result = await fixture.service.start(1, value);
+    const data = validateDecisionSnapshot(1, value, project(rows), rows, now);
+    expect(result).toEqual({ eventId: 17, startedSlug: selected.slug });
+    expect(fixture.events()[0].metadata).toBe(JSON.stringify(data));
+    expect(fixture.writer.readEvent).toHaveBeenCalledWith(1, 17);
+    expect(fixture.store.readEvent).toHaveBeenCalledWith(1, 17);
+    expect(rows).toEqual(before);
+
+    // Naming an action later cannot rewrite the original factual start.
+    fixture.setThreads(rows.map(row => ({ ...row, nextAction: "Named after starting", title: "Edited later" })));
+    expect(await fixture.service.start(1, value)).toEqual(result);
+    for (const changedAction of ["", " ", "\t\n", "Named after starting"].filter(action => action !== nextAction)) {
+      await expect(fixture.service.start(1, {
+        ...value,
+        startedSnapshot: { ...value.startedSnapshot!, nextAction: changedAction },
+      })).rejects.toMatchObject({ code: "CONFLICT" });
+    }
+    // The earlier-client optional snapshot remains compatible on a retry.
+    const { startedSnapshot: _snapshot, ...earlierClient } = value;
+    fixture.setThreads([]);
+    expect(await fixture.service.start(1, earlierClient)).toEqual(result);
+    expect(fixture.writer.getFocusContext).toHaveBeenCalledTimes(1);
+    expect(fixture.writer.insertEvent).toHaveBeenCalledTimes(1);
+    expect(fixture.events()).toHaveLength(1);
+    expect(fixture.events()[0].metadata).toBe(JSON.stringify(data));
+    expect(await fixture.service.history(1)).toEqual([{
+      eventId: 17,
+      decisionId,
+      threadId: selected.id,
+      slug: selected.slug,
+      title: selected.title,
+      category: selected.category,
+      nextAction,
+      path,
+      startedAt: now,
+    }]);
+    expect(await fixture.service.history(2)).toEqual([]);
+    expect(getDb).not.toHaveBeenCalled();
+  });
+
+  const edits = [
+    { name: "named to empty", displayed: "Originally named", current: "" },
+    { name: "empty to named", displayed: "", current: "Name the first action" },
+    { name: "empty to whitespace", displayed: "", current: "  " },
+    { name: "whitespace to empty", displayed: "\t\n", current: "" },
+  ];
+  it.each(edits.flatMap(edit => paths.flatMap(path => [true, false].map(withSnapshot => ({ ...edit, path, withSnapshot }))))) (
+    "$name via $path checks current edits with optional snapshot=$withSnapshot",
+    async ({ displayed, current, path, withSnapshot }) => {
+      const fixture = memoryStore();
+      const { rows, selected, value } = blankStart(displayed, path);
+      const edited = rows.map(row => row.slug === selected.slug ? { ...row, nextAction: current } : row);
+      fixture.setThreads(edited);
+      const { startedSnapshot: _snapshot, ...earlierClient } = value;
+      if (withSnapshot) {
+        await expect(fixture.service.start(1, value)).rejects.toMatchObject({ code: "CONFLICT" });
+        expect(fixture.events()).toEqual([]);
+        expect(fixture.writer.insertEvent).not.toHaveBeenCalled();
+      } else {
+        expect(await fixture.service.start(1, earlierClient)).toEqual({ eventId: 17, startedSlug: selected.slug });
+        expect(JSON.parse(fixture.events()[0].metadata!).selectedThread.nextAction).toBe(current);
+        expect(await fixture.service.history(1)).toMatchObject([{ nextAction: current, path }]);
+      }
+      expect(getDb).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each(cases.flatMap(value => ["transaction", "post-commit"].map(boundary => ({ ...value, boundary }))))(
+    "rejects altered raw '$nextAction' $path evidence at $boundary readback",
+    async ({ nextAction, path, boundary }) => {
+      const fixture = memoryStore();
+      const { rows, selected, value } = blankStart(nextAction, path);
+      fixture.setThreads(rows);
+      const metadata = validateDecisionSnapshot(1, value, project(rows), rows, now);
+      const changedAction = nextAction === "" ? " " : "";
+      const altered = event({
+        ...metadata,
+        selectedThread: { ...metadata.selectedThread, nextAction: changedAction },
+      });
+      const read = boundary === "transaction" ? fixture.writer.readEvent : fixture.store.readEvent;
+      vi.mocked(read).mockResolvedValueOnce(altered);
+      await expect(fixture.service.start(1, value)).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
+      if (boundary === "transaction") {
+        expect(fixture.events()).toEqual([]);
+        expect(fixture.store.readEvent).not.toHaveBeenCalled();
+      } else {
+        expect(fixture.events()).toHaveLength(1);
+        fixture.setThreads([]);
+        expect(await fixture.service.start(1, value)).toEqual({ eventId: 17, startedSlug: selected.slug });
+        expect(fixture.writer.insertEvent).toHaveBeenCalledTimes(1);
+        expect(await fixture.service.history(1)).toMatchObject([{ nextAction, path }]);
+      }
+      expect(getDb).not.toHaveBeenCalled();
+    }
+  );
 });
 
 describe("confirmed decision persistence, retries and factual history", () => {

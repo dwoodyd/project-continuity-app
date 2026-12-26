@@ -2,7 +2,7 @@ import { chromium, expect as baseExpect } from '@playwright/test';
 import { SignJWT } from 'jose';
 import { randomUUID } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { getDb, upsertUser, getUserByOpenId, upsertUserProfile, deleteAllUserData, createThread, addDurableTask } from '../server/db';
+import { getDb, upsertUser, getUserByOpenId, upsertUserProfile, deleteAllUserData, createThread, addDurableTask, getThreadBySlug, listThreads } from '../server/db';
 import { users, continuityEvents } from '../drizzle/schema';
 import { eq, and } from 'drizzle-orm';
 import { COOKIE_NAME } from '../shared/const';
@@ -40,17 +40,23 @@ try {
   await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
   page.on('pageerror', err => { checks.pageError = err.message; console.log('PAGE ERROR', err.message); });
   const controlName = "Can't pick? Decide for me.";
-  const home = async (eligible: number) => {
-    await page.goto(base, { waitUntil: 'domcontentloaded', timeout: 60_000 });
+  const home = async (eligible: number, reload = false) => {
+    const settled = page.waitForResponse(response => response.url().includes('threads.getFocusContext') && response.status() === 200);
+    if (reload) await page.reload({ waitUntil: 'domcontentloaded' });
+    else await page.goto(base, { waitUntil: 'domcontentloaded', timeout: 60_000 });
     const gate = page.getByRole('button', { name: 'Show full dashboard', exact: true });
     const card = page.getByRole('region', { name: 'Resume Point', exact: true });
     await expect(card.or(gate).first()).toBeVisible();
     if (await gate.isVisible()) await gate.click();
+    await (await settled).finished();
+    await expect(card).toBeVisible();
+    await expect(card.getByText('Opening your saved threads…', { exact: false })).toHaveCount(0);
     await expect(card.getByRole('button', { name: controlName, exact: true })).toHaveCount(eligible >= 2 ? 1 : 0);
-    if (eligible) await expect(card.locator('[data-resume-thread]')).toHaveCount(1);
+    await expect(card.locator('[data-resume-thread]')).toHaveCount(eligible ? 1 : 0);
     return card;
   };
   await home(0);
+  await home(0, true);
   await page.goto(`${base}/resume-point`, { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { name: 'Resume Point', exact: true })).toBeVisible();
   // Two actual saved threads in the same category exercise the new threshold.
@@ -63,7 +69,10 @@ try {
     await page.locator('select').selectOption('work');
     await page.getByRole('button', { name: 'Save Resume Point', exact: true }).click();
     await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
+    const returnedContext = page.waitForResponse(response => response.url().includes('threads.getFocusContext') && response.status() === 200);
     await page.getByRole('button', { name: 'Today', exact: true }).click();
+    await (await returnedContext).finished();
+    await expect(page.getByRole('region', { name: 'Resume Point', exact: true }).locator('[data-resume-thread]')).toHaveCount(1);
     await expect(page.getByRole('region', { name: 'Resume Point', exact: true }).getByRole('button', { name: controlName, exact: true })).toHaveCount(index === 1 ? 1 : 0);
     await page.goto(`${base}/resume-point`, { waitUntil: 'domcontentloaded' });
     await page.reload({ waitUntil: 'domcontentloaded' });
@@ -78,7 +87,8 @@ try {
   for (const index of [2, 3, 4]) {
     await createThread({ id: randomUUID(), userId: memberId, slug: `extra-thread-${index}`, title: `${tag} thread ${index}`, state: 'Fixture only.', nextAction: `Open the ${tag} note ${index}`, category: 'work', parked: false, order: index, hardDate: null, hardDateLabel: null, touchedAt: now, source: 'app', version: 1, createdAt: now, updatedAt: now });
   }
-  for (const [slug, parked, nextAction] of [['excluded-parked', true, 'Open the parked note'], ['excluded-blank', false, '']] as const) {
+  // Blank actions are eligible when open. Keep old exclusion fixtures parked.
+  for (const [slug, parked, nextAction] of [['excluded-parked', true, 'Open the parked note'], ['excluded-blank', true, ''], ['excluded-whitespace', true, '   ']] as const) {
     await createThread({ id: randomUUID(), userId: memberId, slug, title: `${tag} excluded`, state: 'Fixture only.', nextAction, category: 'home', parked, order: 100, hardDate: null, hardDateLabel: null, touchedAt: now, source: 'app', version: 1, createdAt: now, updatedAt: now });
   }
   const localDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
@@ -106,8 +116,7 @@ try {
   await expect(page.locator(`[data-selected-thread="${randomSlug}"]`)).toBeVisible();
   checks.randomPickDirectThreadAndReload = true;
   card = await home(5);
-  await page.reload({ waitUntil: 'domcontentloaded' });
-  card = page.getByRole('region', { name: 'Resume Point', exact: true });
+  card = await home(5, true);
   await expect(card.getByRole('button', { name: controlName, exact: true })).toBeVisible();
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await card.getByRole('button', { name: controlName, exact: true }).focus();
@@ -168,6 +177,145 @@ try {
   await card.locator('[data-resume-alternative]').first().click();
   await expect(page.locator('[data-selected-thread]')).toBeVisible();
   checks.mobileReachedForDirectThread = true;
+
+  // Keep the original five-thread regression intact, then add targeted open blanks.
+  const startsBeforeActionless = (await eventRows()).length;
+  const blank = await createThread({ id: randomUUID(), userId: memberId, slug: 'targeted-empty', title: `${tag} unnamed thread`, state: 'Member has not named a first action.', nextAction: '', category: 'work', parked: false, order: 10, hardDate: null, hardDateLabel: null, touchedAt: now, source: 'app', version: 1, createdAt: now, updatedAt: now });
+  const whitespace = await createThread({ id: randomUUID(), userId: memberId, slug: 'targeted-whitespace', title: `${tag} whitespace thread`, state: 'The original action is whitespace only.', nextAction: '   ', category: 'home', parked: false, order: 11, hardDate: null, hardDateLabel: null, touchedAt: now, source: 'app', version: 1, createdAt: now, updatedAt: now });
+  const openPool = (await listThreads(memberId)).filter(thread => !thread.parked);
+  expect(openPool).toHaveLength(7);
+  const identity = (thread: typeof blank) => ({ id: thread.id, slug: thread.slug });
+  const snapshot = (thread: typeof blank) => ({ ...identity(thread), title: thread.title, category: thread.category, nextAction: thread.nextAction });
+  const pickActionless = async (thread: typeof blank) => {
+    const index = openPool.findIndex(candidate => candidate.id === thread.id);
+    if (index < 0) throw new Error('Targeted blank missing from open pool');
+    await page.evaluate(value => { Math.random = () => value; }, (index + 0.5) / openPool.length);
+    await card.getByRole('button', { name: controlName, exact: true }).click();
+    const suggestion = card.locator('[data-resume-pick]');
+    await expect(suggestion).toHaveAttribute('data-resume-pick', thread.slug);
+    await expect(suggestion.getByText('Start here:', { exact: true })).toBeVisible();
+    await expect(suggestion).toContainText(thread.title);
+    await expect(card.getByText('Name a first action, or open this thread.', { exact: true })).toBeVisible();
+    const nameAction = card.getByRole('button', { name: 'Name the first action', exact: true });
+    await expect(nameAction).toBeVisible();
+    if (!await nameAction.evaluate(node => Math.min(node.getBoundingClientRect().width, node.getBoundingClientRect().height) >= 44)) throw new Error('First-action target below 44px');
+    return (await card.locator('[data-resume-decision]').getAttribute('data-decision-id'))!;
+  };
+  const assertDirect = async (thread: typeof blank) => {
+    await expect(page).toHaveURL(`${base}/resume-point?thread=${thread.slug}`);
+    const selected = page.locator(`[data-selected-thread="${thread.slug}"]`);
+    await expect(selected).toBeVisible();
+    await expect(selected.locator('article')).toHaveCount(1);
+    await expect(selected).toContainText(thread.title);
+    if (thread.nextAction.trim()) await expect(selected.getByText(thread.nextAction, { exact: true })).toBeVisible();
+    else await expect(selected.getByText('Not named yet', { exact: true })).toBeVisible();
+    await expect(selected.getByPlaceholder('Exactly one next action', { exact: true })).toHaveCount(0);
+    expect((await getThreadBySlug(memberId!, thread.slug))?.nextAction).toBe(thread.nextAction);
+  };
+  await page.setViewportSize({ width: 390, height: 844 });
+  card = await home(7);
+  const blankPick = await pickActionless(blank);
+  await card.getByRole('button', { name: /Actually, I'd rather/ }).click();
+  await expect(card.locator('[data-resume-alternative]')).toHaveCount(6);
+  const allOffered = [blank.slug, ...await card.locator('[data-resume-alternative]').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-resume-alternative')))];
+  expect([...allOffered].sort()).toEqual(openPool.map(thread => thread.slug).sort());
+  const whitespacePick = await pickActionless(whitespace);
+  expect(whitespacePick).not.toBe(blankPick);
+  expect(await eventRows()).toHaveLength(startsBeforeActionless);
+  await card.getByRole('button', { name: 'Yes, start this', exact: true }).click();
+  await assertDirect(whitespace);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await assertDirect(whitespace);
+  card = await home(7);
+  card = await home(7, true);
+  const reachedBlankId = await pickActionless(whitespace);
+  await card.getByRole('button', { name: /Actually, I'd rather/ }).click();
+  await expect(card.getByText('Which one did you reach for?', { exact: true })).toBeVisible();
+  await expect(card.locator('[data-resume-alternative]')).toHaveCount(6);
+  await card.locator(`[data-resume-alternative="${blank.slug}"]`).click();
+  await assertDirect(blank);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await assertDirect(blank);
+  checks.blankAndWhitespaceEligibleBothPathsDirectAndReload = true;
+
+  card = await home(7);
+  const nameBlankId = await pickActionless(blank);
+  const revealStyle = await card.locator('[data-resume-pick]').evaluate(node => ({ animation: getComputedStyle(node).animationName, transition: getComputedStyle(node).transitionDuration }));
+  expect(revealStyle).toEqual({ animation: 'none', transition: '0s' });
+  await card.screenshot({ path: `${out}/actionless-pick-390px.png` });
+  const startRequest = page.waitForRequest(request => request.method() === 'POST' && request.url().includes('threads.startFromDecision'));
+  await card.getByRole('button', { name: 'Name the first action', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  const findInput = (value: unknown): any => {
+    if (!value || typeof value !== 'object') return undefined;
+    expect(Object.keys(value)).not.toContain('nameFirstAction');
+    expect(Object.keys(value)).not.toContain('nameAction');
+    const object = value as Record<string, unknown>;
+    let found = object.decisionId === nameBlankId ? object : undefined;
+    for (const nested of Object.values(object)) found = findInput(nested) ?? found;
+    return found;
+  };
+  expect(findInput((await startRequest).postDataJSON())).toMatchObject({ decisionId: nameBlankId, startedSlug: blank.slug, randomSlug: blank.slug, path: 'random_pick', startedSnapshot: { id: blank.id, title: blank.title, category: blank.category, nextAction: '' } });
+  await expect(page).toHaveURL(`${base}/resume-point?thread=${blank.slug}&nameAction=1`);
+  const selectedBlank = page.locator(`[data-selected-thread="${blank.slug}"]`);
+  await expect(selectedBlank).toBeVisible();
+  await expect(selectedBlank.locator('article')).toHaveCount(1);
+  const firstActionInput = selectedBlank.getByPlaceholder('Exactly one next action', { exact: true });
+  await expect(firstActionInput).toBeVisible();
+  await expect(firstActionInput).toBeFocused();
+  await expect(firstActionInput).toHaveValue('');
+  const blankBeforeSave = await getThreadBySlug(memberId, blank.slug);
+  expect(blankBeforeSave?.nextAction).toBe('');
+  await selectedBlank.screenshot({ path: `${out}/first-action-editor-390px.png` });
+  const actionlessIds = [whitespacePick, reachedBlankId, nameBlankId];
+  const savedActionless = (await eventRows()).map(row => JSON.parse(row.metadata!)).filter(row => actionlessIds.includes(row.decisionId));
+  expect(savedActionless).toHaveLength(3);
+  for (const row of savedActionless) {
+    const started = row.decisionId === whitespacePick ? whitespace : blank;
+    expect(row.path).toBe(row.decisionId === reachedBlankId ? 'reached_for' : 'random_pick');
+    expect(row.selectedThread).toEqual(snapshot(started));
+    expect(row.randomThread).toEqual(identity(row.decisionId === nameBlankId ? blank : whitespace));
+    expect(row.offeredThreads).toEqual(openPool.map(identity));
+  }
+  checks.namingIntentStrippedFocusedEditorAndNoInventedAction = true;
+  const enteredAction = `Open the ${tag} member-entered first action`;
+  await firstActionInput.fill(enteredAction);
+  await selectedBlank.getByRole('button', { name: 'Save changes', exact: true }).click();
+  await expect(page).toHaveURL(`${base}/resume-point?thread=${blank.slug}`);
+  await expect(selectedBlank.getByText(enteredAction, { exact: true })).toBeVisible();
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page).toHaveURL(`${base}/resume-point?thread=${blank.slug}`);
+  await expect(selectedBlank.getByText(enteredAction, { exact: true })).toBeVisible();
+  await expect(firstActionInput).toHaveCount(0);
+  const blankAfterSave = await getThreadBySlug(memberId, blank.slug);
+  expect(blankAfterSave).toMatchObject({ id: blank.id, slug: blank.slug, title: blank.title, state: blank.state, category: blank.category, nextAction: enteredAction, parked: false });
+  expect(blankAfterSave!.version).toBe(blankBeforeSave!.version + 1);
+  expect((await getThreadBySlug(memberId, whitespace.slug))?.nextAction).toBe('   ');
+  await selectedBlank.screenshot({ path: `${out}/first-action-save-hard-reload.png` });
+  checks.firstActionSaveHardReloadVisibleAndServerReadback = { slug: blank.slug, enteredAction, namingIntentConsumed: true };
+  const afterNaming = await eventRows();
+  expect(afterNaming).toHaveLength(startsBeforeActionless + 3);
+  for (const record of savedActionless) expect(JSON.parse(afterNaming.find(row => JSON.parse(row.metadata!).decisionId === record.decisionId)!.metadata!)).toEqual(record);
+  await page.goto(`${base}/evidence`, { waitUntil: 'domcontentloaded' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  const finalEvidence = page.getByTestId('resume-decision-evidence');
+  await expect(finalEvidence).toBeVisible();
+  if (startsBeforeActionless + 3 > 5) await finalEvidence.getByRole('button', { name: /Show recent starts/ }).click();
+  await expect(finalEvidence.locator('article')).toHaveCount(startsBeforeActionless + 3);
+  for (const record of savedActionless) {
+    const row = finalEvidence.locator(`[data-decision-event="${record.decisionId}"]`);
+    await expect(row).toContainText(record.selectedThread.title);
+    await expect(row).toContainText(record.path === 'random_pick' ? 'Took the random pick' : 'Chose the thread you reached for');
+    await expect(row.getByText('No next action named at the time.', { exact: true })).toBeVisible();
+    await expect(row).not.toContainText(enteredAction);
+  }
+  await finalEvidence.screenshot({ path: `${out}/blank-evidence-after-naming.png` });
+  checks.originalRawBlankEvidenceBothPathsPreservedAfterMemberEdit = true;
+  await finalEvidence.locator(`[data-decision-event="${nameBlankId}"] a[href="/resume-point?thread=${blank.slug}"]`).click();
+  await assertDirect(blankAfterSave!);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await assertDirect(blankAfterSave!);
+  checks.blankEvidenceLinkShowsOnlyActualMemberEnteredAction = true;
   checks.bundle = await page.evaluate(() => Array.from(document.scripts).map(script => script.src).filter(src => src.includes('/assets/index-')));
   await writeFile(`${out}/result.json`, JSON.stringify(checks, null, 2));
   console.log(JSON.stringify(checks, null, 2));

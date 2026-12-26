@@ -28,7 +28,8 @@ export const startFromDecisionSchema = z
       id: z.string().uuid(),
       title: z.string().min(1).max(80),
       category: z.string().min(1).max(64),
-      nextAction: z.string().min(1).max(200),
+      // Empty/whitespace actions are eligible; preserve the exact displayed fact.
+      nextAction: z.string().max(200),
     }).strict().optional(),
   })
   .strict()
@@ -88,7 +89,7 @@ const metadataSchema = z
       .extend({
         title: z.string().min(1).max(80),
         category: threadCategorySchema,
-        nextAction: z.string().min(1).max(200),
+        nextAction: z.string().max(200),
       })
       .strict(),
     randomThread: threadIdentitySchema,
@@ -143,8 +144,7 @@ export function validateDecisionSnapshot(
     if (
       !thread ||
       thread.userId !== userId ||
-      thread.parked ||
-      !thread.nextAction.trim()
+      thread.parked
     )
       snapshotChanged();
     if (
@@ -183,8 +183,7 @@ function parseMetadata(event: ContinuityEvent): DecisionMetadata | null {
   if (event.eventType !== DECISION_EVENT_TYPE || !event.metadata) return null;
   try {
     const parsed = metadataSchema.safeParse(JSON.parse(event.metadata));
-    if (!parsed.success || !parsed.data.selectedThread.nextAction.trim())
-      return null;
+    if (!parsed.success) return null;
     const data = parsed.data;
     if (
       !startFromDecisionSchema.safeParse({

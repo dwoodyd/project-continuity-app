@@ -43,6 +43,82 @@ const decide = (page: Page) => page.getByRole("button", { name: "Can't pick? Dec
 async function pick(page: Page, random = 0) { await page.evaluate(value => { Math.random = () => value; }, random); await decide(page).click(); }
 const calls = (page: Page) => page.evaluate(() => (window as any).calls);
 
+const selectionCombinations = [
+  { name: "two same-category threads", categories: ["work", "work"] },
+  { name: "two mixed-category threads", categories: ["work", "home"] },
+  { name: "three threads with an uneven category mix", categories: ["work", "work", "health"] },
+  { name: "four mixed-category threads", categories: ["money", "creative", "home", "people"] },
+  { name: "all seven categories", categories: ["work", "home", "health", "money", "creative", "people", "other"] },
+  { name: "twelve same-category threads beyond the compact card", categories: Array(12).fill("work") },
+  { name: "duplicate titles with different thread identities", categories: ["work", "home", "work"], duplicateTitle: true },
+];
+
+describe("Decide for Me thread combination selection", () => {
+  it.each(selectionCombinations)("selects every eligible index for $name", async scenario => {
+    const pool = scenario.categories.map((category, index) => ({
+      id: `combination-id-${index}`, slug: `combination-thread-${index}`, category,
+      title: scenario.duplicateTitle ? "Same thread name" : `Combination thread ${index}`,
+      nextAction: `Distinct next action ${index}`,
+    }));
+    const page = await mount(1, { context: { nearestHardDate: null, choices: pool.slice(0, 1), decisionChoices: pool } });
+    try {
+      expect(await page.locator("[data-resume-thread]").count()).toBe(1);
+      const decisionIds = new Set<string>();
+      for (let index = 0; index < pool.length; index++) {
+        // The first and last values inside each equal-width random bucket must
+        // select that exact thread, regardless of its category or display name.
+        for (const value of [index / pool.length, (index + 1) / pool.length - 1e-9]) {
+          await pick(page, value);
+          const suggestion = page.locator("[data-resume-pick]");
+          expect(await suggestion.getAttribute("data-resume-pick")).toBe(pool[index].slug);
+          expect(await suggestion.innerText()).toContain(pool[index].title);
+          expect(await suggestion.innerText()).toContain(pool[index].nextAction);
+          const id = (await page.locator("[data-resume-decision]").getAttribute("data-decision-id"))!;
+          expect(decisionIds.has(id)).toBe(false);
+          decisionIds.add(id);
+          expect(await decide(page).isVisible()).toBe(true);
+        }
+      }
+      expect(await calls(page)).toEqual([]);
+      await page.getByRole("button", { name: /Actually, I'd rather/ }).click();
+      const alternativeSlugs = await page.locator("[data-resume-alternative]").evaluateAll(nodes => nodes.map(node => node.getAttribute("data-resume-alternative")));
+      expect(alternativeSlugs).toEqual(pool.slice(0, -1).map(thread => thread.slug));
+      await page.locator(`[data-resume-alternative="${pool[0].slug}"]`).click();
+      expect((await calls(page))[0]).toMatchObject({
+        randomSlug: pool.at(-1)!.slug, startedSlug: pool[0].slug, path: "reached_for",
+        offeredSlugs: pool.map(thread => thread.slug),
+        startedSnapshot: { id: pool[0].id, title: pool[0].title, category: pool[0].category, nextAction: pool[0].nextAction },
+      });
+    } finally { await page.close(); }
+  }, 30_000);
+
+  it("allows a repeat of the same pick while creating a fresh suggestion identity", async () => {
+    const page = await mount(2);
+    try {
+      await pick(page, 0.25);
+      const firstId = await page.locator("[data-resume-decision]").getAttribute("data-decision-id");
+      await pick(page, 0.25);
+      expect(await page.locator("[data-resume-pick]").getAttribute("data-resume-pick")).toBe("thread-0");
+      expect(await page.locator("[data-resume-decision]").getAttribute("data-decision-id")).not.toBe(firstId);
+      expect(await calls(page)).toEqual([]);
+    } finally { await page.close(); }
+  });
+
+  it("hides after the current actionable pool shrinks below two and returns when it grows", async () => {
+    const page = await mount(2);
+    try {
+      await pick(page);
+      await page.evaluate(context => (window as any).renderCard({ context }), { nearestHardDate: null, choices: choices.slice(0, 1), decisionChoices: choices.slice(0, 1) });
+      await page.waitForFunction(() => !document.querySelector("[data-resume-decision]"));
+      expect(await decide(page).count()).toBe(0);
+      await page.evaluate(context => (window as any).renderCard({ context }), { nearestHardDate: null, choices: choices.slice(0, 1), decisionChoices: choices.slice(0, 3) });
+      await decide(page).waitFor();
+      await pick(page, 0.999999);
+      expect(await page.locator("[data-resume-pick]").getAttribute("data-resume-pick")).toBe("thread-2");
+    } finally { await page.close(); }
+  });
+});
+
  describe("Resume Point Decide for Me real UI", () => {
   it("preserves compact one-thread presentation and hides the chooser for zero or one eligible thread", async () => {
     for (const count of [0, 1]) { const page = await mount(count); try { expect(await decide(page).count()).toBe(0); expect(await page.locator("[data-resume-thread]").count()).toBe(count); expect(await calls(page)).toEqual([]); } finally { await page.close(); } }
@@ -81,7 +157,7 @@ const calls = (page: Page) => page.evaluate(() => (window as any).calls);
 
   it("fails closed for incomplete identities and missing start handlers", async () => {
     const page = await mount(2, { noStart: true, context: { nearestHardDate: null, choices: choices.slice(0, 2).map(({ id, ...choice }) => choice) } }); try { expect(await decide(page).count()).toBe(0); } finally { await page.close(); }
-    const incomplete = await mount(2, { context: { nearestHardDate: null, choices: [{ ...choices[0], nextAction: " " }, choices[1]] } }); try { expect(await decide(incomplete).count()).toBe(0); } finally { await incomplete.close(); }
+    const incomplete = await mount(2, { context: { nearestHardDate: null, choices: [{ ...choices[0], id: undefined }, choices[1]] } }); try { expect(await decide(incomplete).count()).toBe(0); } finally { await incomplete.close(); }
   });
 
   it("preserves the suggestion and decision id after failure, locks competing controls while pending, and retries", async () => {
@@ -103,6 +179,66 @@ const calls = (page: Page) => page.evaluate(() => (window as any).calls);
       await page.evaluate(context => (window as any).renderCard({ context }), { nearestHardDate: null, choices: changed });
       await page.waitForFunction(() => !document.querySelector("[data-resume-pick]"));
       expect(await decide(page).isVisible()).toBe(true);
+    } finally { await page.close(); }
+  });
+});
+
+describe("Decide for Me without named next actions", () => {
+  it.each([
+    ["all empty", ["", ""]],
+    ["mixed named and empty", ["", "Open the named note"]],
+    ["whitespace and empty", ["   ", ""]],
+    ["large empty pool", Array(7).fill("")],
+  ] as const)("keeps every open thread eligible for %s actions", async (_, actions) => {
+    const pool = actions.map((nextAction, index) => ({ ...choices[index], nextAction }));
+    const page = await mount(0, { context: { nearestHardDate: null, choices: [], decisionChoices: pool } });
+    try {
+      expect(await page.locator("[data-resume-thread]").count()).toBe(1);
+      expect(await decide(page).isVisible()).toBe(true);
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await pick(page, 0);
+      const suggestion = page.locator("[data-resume-pick]");
+      expect(await suggestion.innerText()).toContain(pool[0].title);
+      expect(await suggestion.innerText()).toContain("Name a first action, or open this thread.");
+      expect(await suggestion.evaluate(element => ({ animation: getComputedStyle(element).animationName, transition: getComputedStyle(element).transitionDuration }))).toEqual({ animation: "none", transition: "0s" });
+      const naming = page.getByRole("button", { name: "Name the first action", exact: true });
+      expect(await naming.evaluate(element => Math.min(element.getBoundingClientRect().width, element.getBoundingClientRect().height))).toBeGreaterThanOrEqual(44);
+      expect(await calls(page)).toEqual([]);
+      await page.getByRole("button", { name: "Yes, start this", exact: true }).click();
+      expect((await calls(page))[0]).toMatchObject({ path: "random_pick", startedSlug: pool[0].slug, startedSnapshot: { nextAction: pool[0].nextAction } });
+      await pick(page, 0);
+      await page.getByRole("button", { name: /Actually, I'd rather/ }).click();
+      expect(await page.locator("[data-resume-alternative]").count()).toBe(pool.length - 1);
+      await page.locator(`[data-resume-alternative="${pool[1].slug}"]`).click();
+      expect((await calls(page))[1]).toMatchObject({ path: "reached_for", startedSlug: pool[1].slug, startedSnapshot: { nextAction: pool[1].nextAction } });
+    } finally { await page.close(); }
+  });
+
+  it("names the first action with a client-only intent and preserves the real blank snapshot", async () => {
+    const pool = choices.slice(0, 2).map(choice => ({ ...choice, nextAction: "" }));
+    const page = await mount(0, { context: { nearestHardDate: null, choices: [], decisionChoices: pool } });
+    try {
+      await pick(page);
+      await page.getByRole("button", { name: "Name the first action", exact: true }).press("Enter");
+      expect((await calls(page))[0]).toMatchObject({ nameFirstAction: true, path: "random_pick", startedSlug: pool[0].slug, startedSnapshot: { id: pool[0].id, nextAction: "" } });
+    } finally { await page.close(); }
+  });
+
+  it("keeps the named-action suggestion unchanged and hides the naming invitation", async () => {
+    const page = await mount(2);
+    try {
+      await pick(page);
+      expect(await page.locator("[data-resume-pick]").innerText()).toContain(choices[0].nextAction);
+      expect(await page.getByRole("button", { name: "Name the first action", exact: true }).count()).toBe(0);
+    } finally { await page.close(); }
+  });
+
+  it("hides the control for one unnamed-action thread without hiding the real thread", async () => {
+    const page = await mount(0, { context: { nearestHardDate: null, choices: [], decisionChoices: [{ ...choices[0], nextAction: "" }] } });
+    try {
+      expect(await decide(page).count()).toBe(0);
+      expect(await page.locator("[data-resume-thread]").innerText()).toContain(choices[0].title);
+      expect(await page.locator("[data-resume-thread]").innerText()).toContain("No next action named yet.");
     } finally { await page.close(); }
   });
 });

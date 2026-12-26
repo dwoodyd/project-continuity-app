@@ -23,6 +23,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.1",
+    date: "2026-12-25",
+    title: "Decide for me, whenever you need it",
+    summary: "A persistent way to choose an open thread, including before you have named the next action.",
+    changes: [
+      { category: "new", text: "Can't pick? Decide for me stays on Today's Resume Point card whenever you have two or more open threads. Tap again for another pick." },
+      { category: "improved", text: "Threads qualify even without a named next action. Open the chosen thread directly or tap Name the first action to enter your own next step." },
+      { category: "improved", text: "Accept the random pick or choose the thread you reached for. Actual starts return in the Evidence Log with the thread's saved details." },
+    ],
+  },
+  {
     version: "2.0",
     date: "2026-07-07",
     title: "Post-launch reliability & release notes",

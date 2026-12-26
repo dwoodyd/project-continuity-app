@@ -2659,10 +2659,11 @@ export default function Home() {
       <ResumePointCards
         context={resumePointContext}
         onStartDecision={async (input) => {
+          const { nameFirstAction, ...decisionInput } = input;
           try {
-            const result = await startResumeDecision.mutateAsync(input);
+            const result = await startResumeDecision.mutateAsync(decisionInput);
             void utils.threads.getDecisionHistory.invalidate();
-            navigate(`/resume-point?thread=${encodeURIComponent(result.startedSlug)}`);
+            navigate(`/resume-point?thread=${encodeURIComponent(result.startedSlug)}${nameFirstAction ? "&nameAction=1" : ""}`);
           } catch (error) {
             if ((error as { data?: { code?: string } }).data?.code === "CONFLICT") {
               void utils.threads.getFocusContext.invalidate();

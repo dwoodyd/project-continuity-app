@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, Check, ChevronLeft, Pause, Pencil, Plus, Save } from "lucide-react";
-import { useMemo, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { useLocation, useSearch } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,12 +21,15 @@ export default function ResumePointPage() {
   const [, navigate] = useLocation();
   const search = useSearch();
   const selectedSlug = new URLSearchParams(search).get("thread");
+  const nameFirstAction = new URLSearchParams(search).get("nameAction") === "1";
+  const openedActionEditor = useRef<string | null>(null);
   const utils = trpc.useUtils();
-  const { data: threads, isLoading } = trpc.threads.list.useQuery();
+  const { data: threads, isLoading, isFetching, isFetchedAfterMount, error } = trpc.threads.list.useQuery(undefined, { refetchOnMount: "always" });
   const [createOpen, setCreateOpen] = useState(false);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [editingSlug, setEditingSlug] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<Draft>(emptyDraft);
+  const [editVersion, setEditVersion] = useState<number | null>(null);
 
   const refresh = () => Promise.all([
     utils.threads.list.invalidate(),
@@ -37,15 +40,30 @@ export default function ResumePointPage() {
     onError: (error) => notify.error(error.message || "Couldn’t save that Resume Point."),
   });
   const update = trpc.threads.update.useMutation({
-    onSuccess: async () => { await refresh(); setEditingSlug(null); notify.saved("Resume Point updated."); },
+    onSuccess: async () => {
+      await refresh();
+      setEditingSlug(null);
+      if (nameFirstAction && selectedSlug) navigate(`/resume-point?thread=${encodeURIComponent(selectedSlug)}`, { replace: true });
+      notify.saved("Resume Point updated.");
+    },
     onError: (error) => notify.error(error.message || "Couldn’t update that Resume Point."),
   });
 
   const visible = useMemo(() => threads?.filter((thread) => !thread.parked) ?? [], [threads]);
   const parked = useMemo(() => threads?.filter((thread) => thread.parked) ?? [], [threads]);
   const shownThreads = selectedSlug ? visible.filter(thread => thread.slug === selectedSlug) : visible;
+  useEffect(() => {
+    if (!nameFirstAction || !selectedSlug || openedActionEditor.current === selectedSlug || isFetching || !isFetchedAfterMount || error) return;
+    const thread = threads?.find(thread => thread.slug === selectedSlug && !thread.parked);
+    if (!thread) return;
+    openedActionEditor.current = selectedSlug;
+    setEditingSlug(thread.slug);
+    setEditVersion(thread.version);
+    setEditDraft({ title: thread.title, state: thread.state, nextAction: thread.nextAction, hardDate: thread.hardDate ?? "", hardDateLabel: thread.hardDateLabel ?? "", category: thread.category as Category });
+  }, [nameFirstAction, selectedSlug, threads, isFetching, isFetchedAfterMount, error]);
   const openEdit = (thread: NonNullable<typeof threads>[number]) => {
     setEditingSlug(thread.slug);
+    setEditVersion(thread.version);
     setEditDraft({
       title: thread.title,
       state: thread.state,
@@ -55,18 +73,21 @@ export default function ResumePointPage() {
       category: thread.category as Category,
     });
   };
-  const saveEdit = (thread: NonNullable<typeof threads>[number]) => update.mutate({
-    slug: thread.slug,
-    expectedVersion: thread.version,
-    changes: {
-      title: editDraft.title,
-      state: editDraft.state,
-      nextAction: editDraft.nextAction,
-      hardDate: editDraft.hardDate || null,
-      hardDateLabel: editDraft.hardDateLabel || null,
-      category: editDraft.category,
-    },
-  });
+  const saveEdit = (thread: NonNullable<typeof threads>[number]) => {
+    if (editingSlug !== thread.slug || editVersion === null) return;
+    update.mutate({
+      slug: thread.slug,
+      expectedVersion: editVersion,
+      changes: {
+        title: editDraft.title,
+        state: editDraft.state,
+        nextAction: editDraft.nextAction,
+        hardDate: editDraft.hardDate || null,
+        hardDateLabel: editDraft.hardDateLabel || null,
+        category: editDraft.category,
+      },
+    });
+  };
   const move = (thread: NonNullable<typeof threads>[number], delta: -1 | 1) => update.mutate({
     slug: thread.slug,
     expectedVersion: thread.version,
@@ -100,7 +121,7 @@ export default function ResumePointPage() {
       ) : (
         <section className="space-y-3" aria-label={selectedSlug ? "Selected Resume Point" : "Open Resume Points"} data-selected-thread={selectedSlug ?? undefined}>
           {shownThreads.map((thread, index) => (
-            <ThreadCard key={thread.id} thread={thread} editing={editingSlug === thread.slug} draft={editDraft} setDraft={setEditDraft} onEdit={() => openEdit(thread)} onCancel={() => setEditingSlug(null)} onSave={() => saveEdit(thread)} pending={update.isPending} onPark={() => update.mutate({ slug: thread.slug, expectedVersion: thread.version, changes: { parked: true } })} onMoveUp={() => move(thread, -1)} onMoveDown={() => move(thread, 1)} first={index === 0} last={index === shownThreads.length - 1} />
+            <ThreadCard key={thread.id} thread={thread} editing={editingSlug === thread.slug} focusNextAction={nameFirstAction && selectedSlug === thread.slug} draft={editDraft} setDraft={setEditDraft} onEdit={() => openEdit(thread)} onCancel={() => setEditingSlug(null)} onSave={() => saveEdit(thread)} pending={update.isPending} onPark={() => update.mutate({ slug: thread.slug, expectedVersion: thread.version, changes: { parked: true } })} onMoveUp={() => move(thread, -1)} onMoveDown={() => move(thread, 1)} first={index === 0} last={index === shownThreads.length - 1} />
           ))}
         </section>
       )}
@@ -110,19 +131,19 @@ export default function ResumePointPage() {
   );
 }
 
-function ThreadCard({ thread, editing, draft, setDraft, onEdit, onCancel, onSave, pending, onPark, onMoveUp, onMoveDown, first, last }: any) {
+function ThreadCard({ thread, editing, focusNextAction, draft, setDraft, onEdit, onCancel, onSave, pending, onPark, onMoveUp, onMoveDown, first, last }: any) {
   const deadline = dateLabel(thread.hardDate, thread.hardDateLabel);
   return <article className="rounded-2xl border border-border bg-card p-4 space-y-3">
-    {editing ? <ThreadForm draft={draft} setDraft={setDraft} submitLabel="Save changes" pending={pending} onSubmit={onSave} onCancel={onCancel} /> : <>
+    {editing ? <ThreadForm draft={draft} setDraft={setDraft} submitLabel="Save changes" pending={pending} onSubmit={onSave} onCancel={onCancel} focusNextAction={focusNextAction} /> : <>
       <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">{thread.category}</p><h2 className="mt-1 text-lg font-semibold text-foreground">{thread.title}</h2></div>{deadline && <span className="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold" style={{ color: "var(--destructive)", background: "color-mix(in srgb, var(--destructive) 9%, var(--card))" }}>{deadline}</span>}</div>
       {thread.state && <p className="text-sm leading-relaxed text-muted-foreground whitespace-pre-wrap">{thread.state}</p>}
-      <div className="rounded-xl p-3" style={{ background: "color-mix(in srgb, var(--amber) 8%, var(--card))" }}><p className="text-[11px] font-semibold uppercase tracking-[0.14em]" style={{ color: "var(--accent-tint-text)" }}>One next action</p><p className="mt-1 text-sm font-medium text-foreground">{thread.nextAction || "Not named yet"}</p></div>
+      <div className="rounded-xl p-3" style={{ background: "color-mix(in srgb, var(--amber) 8%, var(--card))" }}><p className="text-[11px] font-semibold uppercase tracking-[0.14em]" style={{ color: "var(--accent-tint-text)" }}>One next action</p><p className="mt-1 text-sm font-medium text-foreground">{thread.nextAction.trim() ? thread.nextAction : "Not named yet"}</p></div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2"><button onClick={onEdit} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"><Pencil className="h-3.5 w-3.5" />Edit</button><button onClick={onPark} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"><Pause className="h-3.5 w-3.5" />Park</button><span className="ml-auto flex items-center gap-1"><button disabled={first} onClick={onMoveUp} className="rounded p-1 text-muted-foreground hover:bg-muted disabled:opacity-30" aria-label="Move earlier"><ArrowUp className="h-3.5 w-3.5" /></button><button disabled={last} onClick={onMoveDown} className="rounded p-1 text-muted-foreground hover:bg-muted disabled:opacity-30" aria-label="Move later"><ArrowDown className="h-3.5 w-3.5" /></button></span></div>
     </>}
   </article>;
 }
 
-function ThreadForm({ draft, setDraft, submitLabel, pending, onSubmit, onCancel }: { draft: Draft; setDraft: Dispatch<SetStateAction<Draft>>; submitLabel: string; pending: boolean; onSubmit: () => void; onCancel?: () => void }) {
+function ThreadForm({ draft, setDraft, submitLabel, pending, onSubmit, onCancel, focusNextAction = false }: { draft: Draft; setDraft: Dispatch<SetStateAction<Draft>>; submitLabel: string; pending: boolean; onSubmit: () => void; onCancel?: () => void; focusNextAction?: boolean }) {
   const set = (key: keyof Draft, value: string) => setDraft((current) => ({ ...current, [key]: value } as Draft));
-  return <div className="mt-4 grid gap-3"><Input value={draft.title} onChange={(event) => set("title", event.target.value)} maxLength={80} placeholder="Thread title" /><Textarea value={draft.state} onChange={(event) => set("state", event.target.value)} maxLength={600} rows={2} placeholder="Where this stands — one or two sentences" /><Textarea value={draft.nextAction} onChange={(event) => set("nextAction", event.target.value)} maxLength={200} rows={2} placeholder="Exactly one next action" /><div className="grid gap-3 sm:grid-cols-2"><input type="date" value={draft.hardDate} onChange={(event) => set("hardDate", event.target.value)} aria-label="Hard date" className="h-9 rounded-lg border border-border bg-background px-3 text-xs text-foreground" /><select value={draft.category} onChange={(event) => set("category", event.target.value)} className="h-9 rounded-lg border border-border bg-background px-3 text-xs text-foreground">{categories.map((category) => <option key={category} value={category}>{category[0].toUpperCase() + category.slice(1)}</option>)}</select></div><Input value={draft.hardDateLabel} onChange={(event) => set("hardDateLabel", event.target.value)} maxLength={80} placeholder="Optional label for the date" /><div className="flex gap-2"><Button size="sm" disabled={!draft.title.trim() || pending} onClick={onSubmit}><Save className="mr-1.5 h-3.5 w-3.5" />{pending ? "Saving…" : submitLabel}</Button>{onCancel && <Button size="sm" variant="outline" onClick={onCancel}>Cancel</Button>}</div></div>;
+  return <div className="mt-4 grid gap-3"><Input value={draft.title} onChange={(event) => set("title", event.target.value)} maxLength={80} placeholder="Thread title" /><Textarea value={draft.state} onChange={(event) => set("state", event.target.value)} maxLength={600} rows={2} placeholder="Where this stands — one or two sentences" /><Textarea value={draft.nextAction} onChange={(event) => set("nextAction", event.target.value)} maxLength={200} rows={2} placeholder="Exactly one next action" autoFocus={focusNextAction} /><div className="grid gap-3 sm:grid-cols-2"><input type="date" value={draft.hardDate} onChange={(event) => set("hardDate", event.target.value)} aria-label="Hard date" className="h-9 rounded-lg border border-border bg-background px-3 text-xs text-foreground" /><select value={draft.category} onChange={(event) => set("category", event.target.value)} className="h-9 rounded-lg border border-border bg-background px-3 text-xs text-foreground">{categories.map((category) => <option key={category} value={category}>{category[0].toUpperCase() + category.slice(1)}</option>)}</select></div><Input value={draft.hardDateLabel} onChange={(event) => set("hardDateLabel", event.target.value)} maxLength={80} placeholder="Optional label for the date" /><div className="flex gap-2"><Button size="sm" disabled={!draft.title.trim() || pending} onClick={onSubmit}><Save className="mr-1.5 h-3.5 w-3.5" />{pending ? "Saving…" : submitLabel}</Button>{onCancel && <Button size="sm" variant="outline" onClick={onCancel}>Cancel</Button>}</div></div>;
 }

@@ -19,7 +19,7 @@ export function ResumeDecisionEvidence() {
         {visible.map(record => <article key={record.eventId} data-decision-event={record.decisionId} className="rounded-xl border border-border bg-card/60 p-4">
           <time dateTime={new Date(record.startedAt).toISOString()} className="text-xs text-muted-foreground">{new Date(record.startedAt).toLocaleString(undefined, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</time>
           <Link href={`/resume-point?thread=${encodeURIComponent(record.slug)}`} className="mt-1 block text-sm font-medium text-primary hover:underline">{record.title}</Link>
-          <p className="mt-1 text-sm text-foreground/80 whitespace-pre-wrap">{record.nextAction}</p>
+          <p className="mt-1 text-sm text-foreground/80 whitespace-pre-wrap">{record.nextAction.trim() ? record.nextAction : "No next action named at the time."}</p>
           <p className="mt-2 text-xs text-muted-foreground">{record.path === "random_pick" ? "Took the random pick" : "Chose the thread you reached for"} · {record.category}</p>
         </article>)}
       </div>
