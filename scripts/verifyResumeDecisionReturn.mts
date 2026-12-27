@@ -204,9 +204,16 @@ try {
       if (await takeMeIn.isVisible()) await takeMeIn.click();
       await expect(takeMeIn).toHaveCount(0);
       await expect(page.getByRole('heading', { name: returnHeading, exact: true })).toBeVisible();
+      const scene = page.locator('[data-wren-scene]').filter({ has: page.getByRole('heading', { name: returnHeading, exact: true }) });
+      const subtitle = scene.getByText('No catching up. Just pick it back up.', { exact: true });
+      await expect(subtitle).toBeVisible();
+      expect(await scene.locator('h2').evaluate(node => node.nextElementSibling?.textContent)).toBe('No catching up. Just pick it back up.');
+      await expect(scene).toContainText('You do not need to rebuild context before you begin. One small next step is enough.');
+      expect(await scene.innerText()).not.toContain('begin—one');
       await expect(page.getByRole('button', { name: 'Show full dashboard', exact: true })).toBeVisible();
       const card = page.getByRole('region', { name: 'Resume Point', exact: true });
       await expect(card).toBeVisible();
+      await expect(card.getByText('No catching up. Just pick it back up.', { exact: true })).toBeVisible();
       await expect(card.getByText('Opening your saved threads…', { exact: false })).toHaveCount(0);
       await expect(card.locator('[data-resume-thread]')).toHaveCount(pool.length ? 1 : 0);
       await expect(card.getByRole('button', { name: controlName, exact: true })).toHaveCount(pool.length >= 2 ? 1 : 0);
@@ -269,6 +276,39 @@ try {
     checks.openThreads = pool.map(snapshot);
     checks.exactParkedExclusions = parked.map(snapshot);
     checks.showFullDashboardNeverTapped = true;
+    checks.returnSubtitleDirectlyBeneathTitleAndMirroredOnCard = true;
+    checks.returnBodyUsesSentenceBreakWithoutEmDash = true;
+    // Exercise native links in the actual compiled app, including the full
+    // expanded compact projection. A plain open must not fabricate a decision.
+    if (pool.length) {
+      const more = card.getByRole('button', { name: /^More threads/ });
+      if (await more.count()) await more.click();
+      const slugs = await card.locator('[data-resume-thread]').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-resume-thread')!));
+      const beforeEvents = await events();
+      for (const [index, slug] of slugs.entries()) {
+        if (index) {
+          card = await home();
+          const expand = card.getByRole('button', { name: /^More threads/ });
+          if (await expand.count()) await expand.click();
+        }
+        const row = card.locator(`[data-resume-thread="${slug}"]`);
+        await expect(row).toHaveAttribute('href', `/resume-point?thread=${encodeURIComponent(slug)}`);
+        await assertTouchTarget(row);
+        const thread = pool.find(candidate => candidate.slug === slug)!;
+        await row.scrollIntoViewIfNeeded();
+        if (index % 2) await row.press('Enter'); else await row.click();
+        await assertDirect(thread);
+        await hardReloadDirect(thread);
+        expect(await events(), 'direct row open wrote decision evidence').toEqual(beforeEvents);
+      }
+      checks.allVisibleRowsTapOrKeyboardOpenOwnTaggedThreadAndReload = slugs;
+      checks.directThreadLinksDoNotWriteDecisionEvidence = true;
+      card = await home();
+      card = await home(true);
+      await expect(page.getByRole('button', { name: 'Tap to continue', exact: true })).toHaveCount(0);
+      await saveScreenshot(page, `${scenario.key}-copy-tap-return-card-390px.png`, card);
+      if (scenario.key === 'one') await saveScreenshot(page, 'return-subtitle-and-body-390px.png', page.locator('[data-wren-scene]'));
+    }
     if (pool.length < 2) {
       await allThreads();
       await allThreads(true);
@@ -573,6 +613,28 @@ try {
     checks.uniqueSuggestionIdentities = [...decisionIds];
     checks.compiledBundle = await page.evaluate(() => Array.from(document.scripts).map(script => script.src).filter(src => src.includes('/assets/index-')));
     checks.responsive390pxReducedMotionNoOverflowOrPageErrors = true;
+    if (scenario.key === 'mixed') {
+      // Only after proving all return-mode acceptance paths, separately inspect
+      // the real normal-dashboard branch through its existing explicit control.
+      const beforeEvents = await events();
+      await page.getByRole('button', { name: 'Show full dashboard', exact: true }).click();
+      await expect(page.getByRole('heading', { name: returnHeading, exact: true })).toHaveCount(0);
+      const normalCard = page.getByRole('region', { name: 'Resume Point', exact: true });
+      await expect(normalCard).toBeVisible();
+      await expect(normalCard.getByText('No catching up. Just pick it back up.', { exact: true })).toBeVisible();
+      await expect(normalCard.getByRole('button', { name: controlName, exact: true })).toBeVisible();
+      await saveScreenshot(page, 'normal-dashboard-copy-tap-390px.png', normalCard);
+      const row = normalCard.locator('[data-resume-thread]').first();
+      const slug = await row.getAttribute('data-resume-thread');
+      const thread = pool.find(candidate => candidate.slug === slug)!;
+      await row.click();
+      await assertDirect(thread);
+      await hardReloadDirect(thread);
+      expect(await events()).toEqual(beforeEvents);
+      await assertNoOverflow(page);
+      expect(pageErrors).toEqual([]);
+      checks.normalDashboardMirroredCopyAndNativeThreadOpen = true;
+    }
     scenarioReport.passed = true;
     console.log(`PASS: ${scenario.name}`);
     await context.close();

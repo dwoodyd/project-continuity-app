@@ -25,6 +25,18 @@ describe("re-entry thesis build", () => {
     expect(home).toContain("setReentrySurfaceRestored(true)");
   });
 
+  it("passes the re-entry subtitle and period-separated default body to Today's Return Brief", () => {
+    const home = source("client", "src", "pages", "Home.tsx");
+    const returnBrief = home.match(/<IntroWrenScene\b[\s\S]*?<\/IntroWrenScene>/g)
+      ?.find(scene => scene.includes('eyebrow="Return brief"'));
+    expect(returnBrief).toBeDefined();
+    expect(returnBrief).toContain('title="You came back. The work is still here."');
+    expect(returnBrief).toContain('subtitle="No catching up. Just pick it back up."');
+    expect(returnBrief).toContain("You do not need to rebuild context before you begin. One small next step is enough.");
+    expect(returnBrief).toContain("You were working on ${activeThreadLock.whatDoing}. One small next step is enough: ${activeThreadLock.whatNext}");
+    expect(returnBrief).not.toContain("You do not need to rebuild context before you begin—one small next step is enough.");
+  });
+
   it("keeps Just One Thing secondary on normal days and restores the full space after re-engagement", () => {
     const home = source("client", "src", "pages", "Home.tsx");
     expect(home).toContain("Start morning check-in");

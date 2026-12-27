@@ -8,6 +8,7 @@ type IntroWrenSceneProps = {
   poster?: string;
   eyebrow: string;
   title: string;
+  subtitle?: string;
   body: string;
   children?: React.ReactNode;
   className?: string;
@@ -20,7 +21,7 @@ type IntroWrenSceneProps = {
  * milestone routes. It does not use the shared WrenPlayer so Focus Sessions
  * and its playback path remain unchanged.
  */
-export function IntroWrenScene({ src, poster, eyebrow, title, body, children, className = "", variant = "standard", bleed = false }: IntroWrenSceneProps) {
+export function IntroWrenScene({ src, poster, eyebrow, title, subtitle, body, children, className = "", variant = "standard", bleed = false }: IntroWrenSceneProps) {
   const isReturnScene = variant === "return";
   const resolvedSrc = src;
   const resolvedPoster = poster ?? WREN_STILLS.evidenceCleanPoster;
@@ -70,6 +71,7 @@ export function IntroWrenScene({ src, poster, eyebrow, title, body, children, cl
       <div className={`relative z-10 flex min-h-0 w-full min-w-0 max-w-none flex-col justify-end px-5 pb-8 pt-64 sm:px-10 sm:pb-12 md:min-h-[min(72vh,680px)] md:pt-24 ${isReturnScene ? "md:max-w-[45%] md:min-w-[19rem] md:justify-center md:pb-14 md:pl-14 md:pr-4" : "md:max-w-2xl"}`}>
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#F3BF68]">{eyebrow}</p>
         <h2 className={`mt-3 font-brand text-3xl font-normal leading-tight tracking-[-0.03em] text-[#FFF8EC] [text-shadow:0_2px_18px_rgba(0,0,0,0.9)] sm:text-5xl ${isReturnScene ? "sm:text-4xl" : ""}`}>{title}</h2>
+        {subtitle && <p className="mt-2 text-sm leading-relaxed text-[#FFF8EC]/75 [text-shadow:0_1px_12px_rgba(0,0,0,0.85)] sm:text-base">{subtitle}</p>}
         <p className="mt-4 max-w-xl text-sm leading-relaxed text-[#FFF8EC]/90 [text-shadow:0_1px_12px_rgba(0,0,0,0.85)] sm:text-base">{body}</p>
         {children && <div className="mt-7 min-w-0">{children}</div>}
       </div>

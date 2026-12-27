@@ -2157,7 +2157,8 @@ export default function Home() {
             poster={WREN_STILLS[WREN_SURFACE_MEDIA.returnBrief.fallbackStill]}
             eyebrow="Return brief"
             title="You came back. The work is still here."
-            body={activeThreadLock ? `You were working on ${activeThreadLock.whatDoing}. One small next step is enough: ${activeThreadLock.whatNext}` : "Nothing is broken. You do not need to rebuild context before you begin—one small next step is enough."}
+            subtitle="No catching up. Just pick it back up."
+            body={activeThreadLock ? `You were working on ${activeThreadLock.whatDoing}. One small next step is enough: ${activeThreadLock.whatNext}` : "Nothing is broken. You do not need to rebuild context before you begin. One small next step is enough."}
             className="border-0 rounded-none thread-return-settle"
             variant="return"
           >

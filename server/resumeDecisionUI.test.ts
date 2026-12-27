@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { chromium, type Browser, type Page } from "@playwright/test";
+import { chromium, type Browser, type Locator, type Page } from "@playwright/test";
 import { build } from "esbuild";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -15,8 +15,10 @@ beforeAll(async () => {
       import React from 'react';
       import { createRoot } from 'react-dom/client';
       import { ResumePointCards } from './client/src/components/ResumePointCards';
+      import { IntroWrenScene } from './client/src/components/IntroWrenScene';
       const root = createRoot(document.getElementById('root'));
       window.calls = []; window.captureCalls = 0; window.failStart = false; window.holdStart = false;
+      window.renderScene = props => root.render(<IntroWrenScene {...props} />);
       window.renderCard = props => root.render(<ResumePointCards context={props.context} onMoveToCapture={() => window.captureCalls++} onStartDecision={props.noStart ? undefined : async input => {
         window.calls.push(input);
         if(window.holdStart) await new Promise(resolve => {window.releaseStart = resolve;});
@@ -32,6 +34,9 @@ afterAll(async () => { await browser?.close(); });
 async function mount(count = 4, props: Record<string, unknown> = {}) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, ignoreHTTPSErrors: true });
   await page.route("https://decision.test/", route => route.fulfill({ contentType: "text/html", body: "<html><body><div id=\"root\"></div></body></html>" }));
+  // A real HTML destination lets native anchors commit navigation without relying
+  // on an external server or accepting Chromium's network-error page as success.
+  await page.route("https://decision.test/resume-point**", route => route.fulfill({ contentType: "text/html", body: "<html><body><main>Resume Point destination</main></body></html>" }));
   await page.goto("https://decision.test/");
   await page.addStyleTag({ content: readFileSync(resolve(root, "client/src/index.css"), "utf8").replace(/^@import .*;$/gm, "") });
   await page.addScriptTag({ content: bundle });
@@ -42,6 +47,158 @@ async function mount(count = 4, props: Record<string, unknown> = {}) {
 const decide = (page: Page) => page.getByRole("button", { name: "Can't pick? Decide for me.", exact: true });
 async function pick(page: Page, random = 0) { await page.evaluate(value => { Math.random = () => value; }, random); await decide(page).click(); }
 const calls = (page: Page) => page.evaluate(() => (window as any).calls);
+
+async function followThreadLink(page: Page, link: Locator, destination: string, keyboard = false) {
+  expect(await link.evaluate(element => element.tagName)).toBe("A");
+  expect(await link.getAttribute("href")).toBe(destination);
+  expect(await calls(page)).toEqual([]);
+  expect(await page.evaluate(() => (window as any).captureCalls)).toBe(0);
+  // Preserve the outgoing document's counters. Reading the destination's fresh
+  // globals would otherwise conceal an accidental start or capture before unload.
+  await page.evaluate(() => {
+    window.addEventListener("pagehide", () => {
+      sessionStorage.setItem("resumeNavigationCallbacks", JSON.stringify({
+        starts: (window as any).calls,
+        captures: (window as any).captureCalls,
+      }));
+    }, { once: true });
+  });
+  if (keyboard) {
+    await link.focus();
+    expect(await link.evaluate(element => element === document.activeElement)).toBe(true);
+  }
+  await Promise.all([
+    page.waitForURL(`https://decision.test${destination}`),
+    keyboard ? page.keyboard.press("Enter") : link.click(),
+  ]);
+  expect(page.url()).toBe(`https://decision.test${destination}`);
+  expect(await page.getByRole("main").innerText()).toBe("Resume Point destination");
+  expect(await page.evaluate(() => JSON.parse(sessionStorage.getItem("resumeNavigationCallbacks")!))).toEqual({ starts: [], captures: 0 });
+}
+
+describe("Resume Point direct thread links", () => {
+  it("shows the re-entry subtitle immediately after the shared card heading", async () => {
+    const page = await mount(2);
+    try {
+      const card = page.getByRole("region", { name: "Resume Point", exact: true });
+      const subtitle = card.getByText("No catching up. Just pick it back up.", { exact: true });
+      expect(await subtitle.isVisible()).toBe(true);
+      expect(await card.getByRole("heading", { name: "Resume Point", exact: true }).evaluate(heading => heading.nextElementSibling?.textContent)).toBe("No catching up. Just pick it back up.");
+    } finally { await page.close(); }
+  });
+
+  it("opens the compact row's own thread without starting a decision or capture", async () => {
+    const page = await mount(4);
+    try {
+      expect(await page.locator("[data-resume-thread]").count()).toBe(1);
+      const row = page.getByRole("link", { name: /Thread 0/ });
+      expect(await row.innerText()).toContain("Start action 0");
+      await followThreadLink(page, row, "/resume-point?thread=thread-0");
+    } finally { await page.close(); }
+  });
+
+  it("expands into distinct native links and opens every row's corresponding thread", async () => {
+    for (let index = 0; index < 4; index++) {
+      const page = await mount(4);
+      try {
+        await page.getByRole("button", { name: "More threads (3)", exact: true }).click();
+        const rows = page.locator("[data-resume-choices]").getByRole("link");
+        expect(await rows.count()).toBe(4);
+        expect(await rows.evaluateAll(nodes => nodes.map(node => node.getAttribute("href")))).toEqual([
+          "/resume-point?thread=thread-0", "/resume-point?thread=thread-1",
+          "/resume-point?thread=thread-2", "/resume-point?thread=thread-3",
+        ]);
+        expect(await rows.nth(index).innerText()).toContain(`Thread ${index}`);
+        await followThreadLink(page, rows.nth(index), `/resume-point?thread=thread-${index}`);
+      } finally { await page.close(); }
+    }
+  }, 30_000);
+
+  it.each([
+    ["named", "Open the saved note", "Open the saved note"],
+    ["blank", "", "No next action named yet."],
+    ["whitespace-only", "   ", "No next action named yet."],
+  ])("keeps %s-action rows directly openable", async (_, nextAction, displayedAction) => {
+    const pool = choices.slice(0, 2).map(choice => ({ ...choice, nextAction }));
+    const page = await mount(0, { context: { nearestHardDate: null, choices: pool, decisionChoices: pool } });
+    try {
+      const row = page.getByRole("link", { name: /Thread 0/ });
+      expect(await row.innerText()).toContain(displayedAction);
+      await followThreadLink(page, row, "/resume-point?thread=thread-0");
+    } finally { await page.close(); }
+  });
+
+  it("preserves a special-character slug as one encoded thread query value", async () => {
+    const slug = "Work / résumé?x=1&next#done +100%";
+    const page = await mount(0, { context: { nearestHardDate: null, choices: [{ ...choices[0], slug }] } });
+    try {
+      await followThreadLink(page, page.getByRole("link", { name: /Thread 0/ }), "/resume-point?thread=Work%20%2F%20r%C3%A9sum%C3%A9%3Fx%3D1%26next%23done%20%2B100%25");
+      expect(new URL(page.url()).searchParams.get("thread")).toBe(slug);
+      expect([...new URL(page.url()).searchParams.keys()]).toEqual(["thread"]);
+    } finally { await page.close(); }
+  });
+
+  it.each([
+    ["missing", undefined], ["empty", ""], ["whitespace-only", "   "],
+  ])("safely opens all threads for a %s legacy slug", async (_, slug) => {
+    const page = await mount(0, { context: { nearestHardDate: null, choices: [{ ...choices[0], slug }] } });
+    try {
+      // The legacy missing-slug row may have no data-resume-thread attribute.
+      const row = page.locator("[data-resume-choices]").getByRole("link", { name: /Thread 0/ });
+      await followThreadLink(page, row, "/resume-point");
+      expect(new URL(page.url()).search).toBe("");
+    } finally { await page.close(); }
+  });
+
+  it("uses native keyboard Enter to open the focused row without start or capture callbacks", async () => {
+    const page = await mount(4);
+    try {
+      await page.getByRole("button", { name: "More threads (3)", exact: true }).click();
+      await followThreadLink(page, page.getByRole("link", { name: /Thread 2/ }), "/resume-point?thread=thread-2", true);
+    } finally { await page.close(); }
+  });
+
+  it("retains the all-threads link and Capture callback independently of row opening", async () => {
+    const page = await mount(2);
+    try {
+      expect(await page.getByRole("link", { name: "Edit / All threads", exact: true }).getAttribute("href")).toBe("/resume-point");
+      await page.getByRole("button", { name: "Take these to Capture", exact: true }).click();
+      expect(await page.evaluate(() => (window as any).captureCalls)).toBe(1);
+      expect(await calls(page)).toEqual([]);
+      expect(page.url()).toBe("https://decision.test/");
+    } finally { await page.close(); }
+  });
+});
+
+describe("IntroWrenScene subtitle rendering", () => {
+  it.each([true, false])("keeps the title/body order when subtitle is supplied: %s", async withSubtitle => {
+    const page = await mount(0);
+    try {
+      // Keep this text-only regression isolated from external media requests.
+      await page.route("https://decision.test/scene-*", route => route.fulfill({ status: 204, body: "" }));
+      await page.evaluate(withSubtitle => (window as any).renderScene({
+        src: "/scene-video.mp4", poster: "/scene-poster.png", eyebrow: "Return brief",
+        title: "You came back. The work is still here.",
+        ...(withSubtitle ? { subtitle: "No catching up. Just pick it back up." } : {}),
+        body: "You do not need to rebuild context before you begin. One small next step is enough.",
+      }), withSubtitle);
+      const heading = page.getByRole("heading", { name: "You came back. The work is still here.", exact: true });
+      await heading.waitFor();
+      const subtitle = page.getByText("No catching up. Just pick it back up.", { exact: true });
+      expect(await subtitle.count()).toBe(withSubtitle ? 1 : 0);
+      if (withSubtitle) expect(await subtitle.isVisible()).toBe(true);
+      const body = page.getByText("You do not need to rebuild context before you begin. One small next step is enough.", { exact: true });
+      expect(await body.isVisible()).toBe(true);
+      expect(await heading.evaluate(element => {
+        const next = element.nextElementSibling;
+        return [next?.textContent, next?.nextElementSibling?.textContent ?? null];
+      })).toEqual(withSubtitle ? [
+        "No catching up. Just pick it back up.",
+        "You do not need to rebuild context before you begin. One small next step is enough.",
+      ] : ["You do not need to rebuild context before you begin. One small next step is enough.", null]);
+    } finally { await page.close(); }
+  });
+});
 
 const selectionCombinations = [
   { name: "two same-category threads", categories: ["work", "work"] },

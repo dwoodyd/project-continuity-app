@@ -85,7 +85,10 @@ export function ResumePointCards({ context, onMoveToCapture, onStartDecision }: 
   return (
     <section className="space-y-3 rounded-2xl border border-border bg-card p-4" aria-label="Resume Point" style={{ order: -7 }}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xs font-semibold uppercase tracking-[0.14em]" style={{ color: "var(--accent-tint-text)" }}>Resume Point</h2>
+        <div>
+          <h2 className="text-xs font-semibold uppercase tracking-[0.14em]" style={{ color: "var(--accent-tint-text)" }}>Resume Point</h2>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">No catching up. Just pick it back up.</p>
+        </div>
         <a href="/resume-point" className="inline-flex min-h-8 items-center text-xs font-medium text-primary hover:underline">Edit / All threads</a>
       </div>
       {context?.nearestHardDate && (
@@ -97,11 +100,11 @@ export function ResumePointCards({ context, onMoveToCapture, onStartDecision }: 
       {choices.length === 0 ? <p className="text-sm text-muted-foreground">{context ? "Keep a stopping point and one next action here." : "Opening your saved threads…"} <a href="/resume-point" className="text-primary hover:underline">Open Resume Point</a></p> : (
         <>
           {!decision ? <div className="space-y-3" data-resume-choices>
-            {visibleChoices.map(choice => <div key={choice.id ?? `${choice.category}:${choice.title}`} data-resume-thread={choice.slug}>
+            {visibleChoices.map(choice => <a key={choice.id ?? `${choice.category}:${choice.title}`} data-resume-thread={choice.slug} href={choice.slug?.trim() ? `/resume-point?thread=${encodeURIComponent(choice.slug)}` : "/resume-point"} className="block min-h-11 rounded-xl border border-transparent px-3 py-2 hover:border-primary/30 hover:bg-muted/50 active:bg-primary/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
               <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{categoryLabel[choice.category] ?? choice.category}</p>
               <p className="mt-1 text-sm font-semibold text-foreground">{choice.title}</p>
               <p className="mt-1 text-sm leading-relaxed text-foreground/80">{choice.nextAction.trim() ? choice.nextAction : "No next action named yet."}</p>
-            </div>)}
+            </a>)}
           </div> : (
             <div className="space-y-3" data-resume-decision data-decision-id={decision.id}>
               <div className="rounded-xl border border-border bg-muted/20 p-3" role="status" aria-live="polite" data-resume-pick={decision.picked.slug}>
