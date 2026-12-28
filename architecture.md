@@ -6,6 +6,10 @@ Continuary uses React 19, Vite, Tailwind 4, and Wouter in `client/`, with Expres
 
 The development entry is `pnpm dev`, running `server/_core/index.ts` on port 3000. It is declared as the managed `web` development command. The existing production command is `pnpm build` followed by `pnpm start`. `client/public/manus-routes.json` projects the actual existing page routes for Preview without adding navigation.
 
+## Project management lifecycle
+
+Reuse projects.status = archived for both Archive and the confirmed stronger Delete action; no schema migration or child-data deletion. Preserve getProjects and projects.list default nonarchived behavior for other callers. Add optional includeArchived query input; only ProjectsPage requests true so its existing Archived filter works without repopulating unrelated pickers. Project mutations verify ownership before writes and read back changed fields before acknowledging success; retain existing return shapes where possible. Detail controls invalidate project/list/active/paused/cold caches, preserve prior status for Archive Undo, and use a named soft-delete confirmation. Overview context editing is scoped client state with separate mutation lifecycles and durable server readback. Six tabs use shrink-0 within the existing local overflow-x-auto strip. Existing workspace children, auth, Wren/media and Focus remain unchanged. Validate via targeted router/rendered tests and actual compiled-app tagged save/reload/archive/undo/delete/filter checks in an empty isolated database; never mutate real member projects for verification.
+
 ## Canonical member name
 
 Reuse `users.name` as the durable member-controlled display name consumed by `auth.me`, app labels, greetings and Wren context. The existing provider upsert seeds new/unnamed accounts but atomically preserves every existing nonblank name on duplicate identity synchronization. Explicit onboarding and protected `settings.updateName` writes share one database helper that updates only the authenticated member and verifies the saved name by readback. No schema, account-identity, provider, session-cookie, OAuth callback, payment or media changes are required.

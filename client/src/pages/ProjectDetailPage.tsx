@@ -2,6 +2,7 @@ import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/_core/hooks/useAuth";
 import {
+  Archive,
   ArrowLeft,
   BookOpen,
   Brain,
@@ -40,6 +41,7 @@ import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -49,6 +51,100 @@ import UnstickModal from "@/components/UnstickModal";
 import WrenPlayer from "@/components/WrenPlayer";
 import { FirstMovableStepModal } from "@/components/FirstMovableStepModal";
 import { ThresholdDiagnosisFlow } from "@/components/ThresholdDiagnosisFlow";
+
+type ContextField = "whyItMatters" | "goodEnoughThreshold";
+
+// A draft is tab-local, scoped to its owning member/project, and never replaces
+// server data. Keep it until explicit Cancel or an acknowledged durable save.
+function ProjectContextEditor({ projectId, memberId, field, value, onSaved }: {
+  projectId: number;
+  memberId: number;
+  field: ContextField;
+  value: string | null;
+  onSaved: (changes: Partial<Record<ContextField, string>>) => Promise<void>;
+}) {
+  const storageKey = `continuary-project-context:${memberId}:${projectId}:${field}`;
+  const [draft, setDraft] = useState<string | null>(() => {
+    try { return sessionStorage.getItem(storageKey); } catch { return null; }
+  });
+  const [error, setError] = useState<string | null>(null);
+  const saving = useRef(false);
+  const update = trpc.projects.update.useMutation();
+  const isWhy = field === "whyItMatters";
+  const label = isWhy ? "Why this matters" : 'Definition of "good enough"';
+  const actionLabel = isWhy ? "why this matters" : "good-enough";
+  const inputId = `project-${projectId}-${field}`;
+
+  function keepDraft(next: string) {
+    setDraft(next);
+    try { sessionStorage.setItem(storageKey, next); } catch { /* memory still retains the draft */ }
+  }
+
+  function clearDraft() {
+    setDraft(null);
+    setError(null);
+    try { sessionStorage.removeItem(storageKey); } catch { /* storage may be unavailable */ }
+  }
+
+  async function save() {
+    if (draft === null || saving.current) return;
+    saving.current = true;
+    setError(null);
+    const changes = { [field]: draft };
+    try {
+      const result = await update.mutateAsync({ id: projectId, ...changes });
+      if (result.success !== true) throw new Error("The save was not confirmed. Please try again.");
+      await onSaved(changes);
+      clearDraft();
+      notify.saved(`${isWhy ? "Why this matters" : "Good-enough definition"} saved.`);
+    } catch (cause) {
+      setError(`${cause instanceof Error ? cause.message : "Couldn't save."} Your draft is still here. Try Save again.`);
+    } finally {
+      saving.current = false;
+    }
+  }
+
+  return (
+    <section aria-label={label} className="min-w-0 p-4 rounded-xl bg-card border border-border">
+      <div className="flex items-center justify-between gap-2 mb-2">
+        <h2 className="text-xs font-medium text-muted-foreground">{label}</h2>
+        {draft === null && value && (
+          <button type="button" aria-label={`Edit ${actionLabel}`} className="min-h-[44px] min-w-[44px] p-2 text-muted-foreground hover:text-foreground"
+            onClick={() => { setError(null); keepDraft(value); }}>
+            <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        )}
+      </div>
+      {draft !== null ? (
+        <form className="space-y-3" aria-label={`Edit ${actionLabel}`} aria-busy={update.isPending}
+          onSubmit={event => { event.preventDefault(); void save(); }}>
+          <label htmlFor={inputId} className="sr-only">{label}</label>
+          {isWhy ? (
+            <Textarea id={inputId} value={draft} onChange={event => keepDraft(event.target.value)} disabled={update.isPending}
+              aria-invalid={!!error} aria-describedby={error ? `${inputId}-error` : undefined}
+              className="min-h-[88px] text-sm" autoFocus />
+          ) : (
+            <Input id={inputId} value={draft} onChange={event => keepDraft(event.target.value)} disabled={update.isPending}
+              aria-invalid={!!error} aria-describedby={error ? `${inputId}-error` : undefined}
+              className="min-h-[44px] text-sm" autoFocus />
+          )}
+          {error && <p id={`${inputId}-error`} role="alert" className="text-xs text-destructive break-words">{error}</p>}
+          <div className="flex gap-2 flex-wrap">
+            <Button type="submit" size="sm" className="min-h-[44px]" disabled={update.isPending}>
+              {update.isPending ? <><Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />Saving…</> : "Save"}
+            </Button>
+            <Button type="button" size="sm" variant="ghost" className="min-h-[44px]" disabled={update.isPending} onClick={clearDraft}>Cancel</Button>
+          </div>
+        </form>
+      ) : value ? (
+        <p className={cn("text-sm text-foreground leading-relaxed whitespace-pre-wrap break-words", isWhy && "italic")}>{value}</p>
+      ) : (
+        <button type="button" className="min-h-[44px] text-sm text-muted-foreground hover:text-foreground text-left"
+          onClick={() => { setError(null); keepDraft(""); }}>Add {actionLabel}</button>
+      )}
+    </section>
+  );
+}
 
 // ─── Re-Entry Card Modal ──────────────────────────────────────────────────────
 function ReEntryModal({ projectId, onClose }: { projectId: number; onClose: () => void }) {
@@ -208,8 +304,14 @@ export default function ProjectDetailPage() {
   const [timelineFilter, setTimelineFilter] = useState<"all" | "focus_session" | "decision" | "milestone" | "blocker">("all");
   const [fmsOpen, setFmsOpen] = useState(false);
   const [thresholdOpen, setThresholdOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [removalError, setRemovalError] = useState<string | null>(null);
+  const removing = useRef(false);
+  const utils = trpc.useUtils();
 
-  const { data: project, refetch } = trpc.projects.getById.useQuery({ id: projectId });
+  const { data: project, refetch, isPending: projectLoading, error: projectError } = trpc.projects.getById.useQuery(
+    { id: projectId }, { enabled: Number.isFinite(projectId) && projectId > 0 }
+  );
   const { data: sources } = trpc.vault.listByState.useQuery({ state: "active" });
   const { data: timeline, refetch: refetchTimeline } = trpc.intelligence.getProjectTimeline.useQuery(
     { projectId, filterType: timelineFilter === "all" ? undefined : timelineFilter },
@@ -231,17 +333,103 @@ export default function ProjectDetailPage() {
     onError: () => notify.error("Timeline sync failed — try again."),
   });
 
+  // Invalidate every projects query/input (including listActive/Paused/Cold and
+  // includeArchived lists), not just the detail query mounted on this page.
+  async function acknowledgeProject(changes: { status?: "idea" | "mapped" | "active" | "paused" | "completed" | "archived" } & Partial<Record<ContextField, string>>) {
+    await utils.projects.getById.cancel({ id: projectId });
+    utils.projects.getById.setData({ id: projectId }, current => current ? { ...current, ...changes } : current);
+    void utils.projects.invalidate().catch(() => undefined);
+    void utils.intelligence.getProjectTimeline.invalidate({ projectId }).catch(() => undefined);
+  }
+
   const updateProject = trpc.projects.update.useMutation({
-    onSuccess: () => { notify.saved("Saved."); refetch(); setEditingNext(false); },
-    onError: () => notify.error("Couldn't save — try again."),
+    onSuccess: async (result, input) => {
+      if (result.success !== true) { notify.error("The save was not confirmed. Please try again."); return; }
+      await utils.projects.getById.cancel({ id: projectId });
+      utils.projects.getById.setData({ id: projectId }, current => current ? {
+        ...current,
+        ...(input.status !== undefined ? { status: input.status } : {}),
+        ...(input.nextStep !== undefined ? { nextStep: input.nextStep } : {}),
+      } : current);
+      void utils.projects.invalidate().catch(() => undefined);
+      void utils.intelligence.getProjectTimeline.invalidate({ projectId }).catch(() => undefined);
+      notify.saved("Saved.");
+      if (input.nextStep !== undefined) setEditingNext(false);
+    },
+    onError: error => notify.error(error.message || "Couldn't save — try again."),
   });
+  const archiveProject = trpc.projects.archive.useMutation();
+  const deleteProject = trpc.projects.delete.useMutation();
+  const removalPending = archiveProject.isPending || deleteProject.isPending;
+
+  async function removeProject(action: "archive" | "delete") {
+    if (!project || removing.current || updateProject.isPending) return;
+    removing.current = true;
+    setRemovalError(null);
+    const priorStatus = project.status;
+    const title = project.title;
+    try {
+      const result = action === "archive"
+        ? await archiveProject.mutateAsync({ id: projectId })
+        : await deleteProject.mutateAsync({ id: projectId });
+      if (result.success !== true) throw new Error("The change was not confirmed. Please try again.");
+      await acknowledgeProject({ status: "archived" });
+      if (action === "archive") {
+        // This closure owns no mounted-component state. The direct tRPC client
+        // and cache utilities remain usable after /projects unmounts this page.
+        const client = utils.client;
+        let undoPending = false;
+        let restored = false;
+        const undo = async () => {
+          if (undoPending || restored) return;
+          undoPending = true;
+          const toastId = notify.loading(`Restoring “${title}”…`);
+          try {
+            const restoredResult = await client.projects.update.mutate({ id: projectId, status: priorStatus });
+            if (restoredResult.success !== true) throw new Error("The restore was not confirmed. Please try again.");
+            await utils.projects.getById.cancel({ id: projectId });
+            utils.projects.getById.setData({ id: projectId }, current => current ? { ...current, status: priorStatus } : current);
+            void utils.projects.invalidate().catch(() => undefined);
+            void utils.intelligence.getProjectTimeline.invalidate({ projectId }).catch(() => undefined);
+            restored = true;
+            notify.saved(`“${title}” restored.`, { description: `Returned to ${priorStatus}.` });
+          } catch (error) {
+            notify.error(error instanceof Error ? error.message : "Couldn't restore the project.", {
+              description: `“${title}” is still in Archived. Retry Undo or open it there.`,
+              duration: 10000,
+              action: { label: "Retry Undo", onClick: () => { void undo(); } },
+            });
+          } finally {
+            notify.dismiss(toastId);
+            undoPending = false;
+          }
+        };
+        notify.saved(`“${title}” archived.`, {
+          description: "Removed from your working list. Recover it in Archived.",
+          duration: 10000,
+          action: { label: "Undo", onClick: () => { void undo(); } },
+        });
+      } else {
+        notify.saved(`“${title}” moved to Archived.`, { description: "Your project, files, notes and history are retained. Recover it in Archived." });
+      }
+      navigate("/projects");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Couldn't remove the project. Please try again.";
+      setRemovalError(message);
+      notify.error(message, { description: "Your project is still here. Please try again." });
+    } finally {
+      removing.current = false;
+    }
+  }
 
   if (!project) {
+    const missing = !Number.isFinite(projectId) || projectId <= 0 || projectError?.data?.code === "NOT_FOUND" || !projectLoading && !projectError;
     return (
-      <div className="px-5 py-7">
-        <div className="flex items-center justify-center py-20">
-          <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
-        </div>
+      <div className="px-5 py-7 max-w-4xl mx-auto space-y-4">
+        <Button variant="ghost" onClick={() => navigate("/projects")}><ArrowLeft className="w-4 h-4" />Projects</Button>
+        {missing ? <p role="alert">This project could not be found. Return to Projects to open another project.</p>
+          : projectError ? <><p role="alert">Couldn't load this project. {projectError.message}</p><Button onClick={() => { void refetch(); }}>Retry loading project</Button></>
+          : <div role="status" className="flex items-center justify-center gap-2 py-20"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" aria-hidden="true" />Loading project…</div>}
       </div>
     );
   }
@@ -264,7 +452,7 @@ export default function ProjectDetailPage() {
   ];
 
   return (
-    <div className="px-5 py-7 space-y-7 page-enter max-w-4xl mx-auto">
+    <div className="min-w-0 w-full px-5 py-7 space-y-7 page-enter max-w-4xl mx-auto">
       {/* Header */}
       <div>
         <button
@@ -284,7 +472,7 @@ export default function ProjectDetailPage() {
               <span className="text-muted-foreground/30">·</span>
               <span className="text-xs text-muted-foreground capitalize">{project.priorityLevel} priority</span>
             </div>
-            <h1 className="text-[1.75rem] font-semibold tracking-[-0.02em] text-foreground leading-tight">{project.title}</h1>
+            <h1 className="break-words text-[1.75rem] font-semibold tracking-[-0.02em] text-foreground leading-tight">{project.title}</h1>
           </div>
           <div className="flex gap-2 shrink-0">
             <Button
@@ -301,7 +489,8 @@ export default function ProjectDetailPage() {
       </div>
 
       {/* Tab switcher */}
-      <div className="flex gap-1 bg-muted rounded-xl p-1 overflow-x-auto">
+      <div role="region" aria-label="Project sections" className="min-w-0 max-w-full">
+      <div role="tablist" aria-label="Project detail tabs" className="flex gap-1 bg-muted rounded-xl p-1 overflow-x-auto overscroll-x-contain max-w-full">
         {[
           { id: "overview" as const, label: "Overview" },
           { id: "files" as const, label: "Files" },
@@ -312,9 +501,27 @@ export default function ProjectDetailPage() {
         ].map(({ id, label }) => (
           <button
             key={id}
+            type="button"
+            role="tab"
+            id={`project-tab-${id}`}
+            aria-selected={activeTab === id}
+            aria-controls={`project-panel-${id}`}
+            tabIndex={activeTab === id ? 0 : -1}
             onClick={() => setActiveTab(id)}
+            onKeyDown={event => {
+              const keys = ["ArrowRight", "ArrowLeft", "Home", "End"];
+              if (!keys.includes(event.key)) return;
+              event.preventDefault();
+              const tabs = Array.from(event.currentTarget.parentElement!.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+              const index = tabs.indexOf(event.currentTarget);
+              const nextIndex = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1
+                : (index + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+              tabs[nextIndex].click();
+              tabs[nextIndex].focus();
+              tabs[nextIndex].scrollIntoView({ block: "nearest", inline: "nearest" });
+            }}
             className={cn(
-              "flex-1 py-2 px-3 rounded-lg text-sm font-medium transition-colors whitespace-nowrap",
+              "shrink-0 min-h-[44px] py-2 px-3 rounded-lg text-sm font-medium transition-colors whitespace-nowrap",
               activeTab === id
                 ? "bg-background text-foreground shadow-sm"
                 : "text-muted-foreground hover:text-foreground"
@@ -324,17 +531,16 @@ export default function ProjectDetailPage() {
           </button>
         ))}
       </div>
+      </div>
 
+      {projectError && <p role="alert" className="text-sm text-destructive">Couldn't refresh this project. Your current project and drafts are still here. <button className="underline min-h-[44px]" onClick={() => { void refetch(); }}>Retry loading project</button></p>}
+      <div role="tabpanel" id={`project-panel-${activeTab}`} aria-labelledby={`project-tab-${activeTab}`} className="min-w-0 space-y-7" tabIndex={0}>
       {/* ── Overview Tab ─────────────────────────────────────────────────────── */}
       {activeTab === "overview" && (
         <>
           {/* Why it matters */}
-          {project.whyItMatters && (
-            <div className="p-4 rounded-xl bg-card border border-border">
-              <p className="text-xs font-medium text-muted-foreground mb-1.5">Why this matters</p>
-              <p className="text-sm text-foreground leading-relaxed italic">"{project.whyItMatters}"</p>
-            </div>
-          )}
+          <ProjectContextEditor key={`${projectId}:whyItMatters`} projectId={projectId} memberId={project.userId}
+            field="whyItMatters" value={project.whyItMatters} onSaved={acknowledgeProject} />
 
           {/* Next step */}
           <div className="p-4 rounded-xl bg-card border border-border">
@@ -342,6 +548,7 @@ export default function ProjectDetailPage() {
               <p className="text-xs font-medium text-muted-foreground">Next physical action</p>
               <button
                 onClick={() => { setEditingNext(true); setNextStepDraft(project.nextStep ?? ""); }}
+                aria-label="Edit next physical action"
                 className="text-muted-foreground hover:text-foreground p-1 transition-colors"
               >
                 <Edit3 className="w-3.5 h-3.5" />
@@ -352,18 +559,20 @@ export default function ProjectDetailPage() {
                 <Input
                   value={nextStepDraft}
                   onChange={(e) => setNextStepDraft(e.target.value)}
+                  aria-label="Next physical action"
+                  disabled={updateProject.isPending}
                   className="text-sm"
                   autoFocus
                   onKeyDown={(e) => {
-                    if (e.key === "Enter") updateProject.mutate({ id: projectId, nextStep: nextStepDraft });
-                    if (e.key === "Escape") setEditingNext(false);
+                    if (e.key === "Enter" && !e.nativeEvent.isComposing && !updateProject.isPending) updateProject.mutate({ id: projectId, nextStep: nextStepDraft });
+                    if (e.key === "Escape" && !updateProject.isPending) setEditingNext(false);
                   }}
                 />
                 <div className="flex gap-2">
                   <Button size="sm" onClick={() => updateProject.mutate({ id: projectId, nextStep: nextStepDraft })} disabled={updateProject.isPending}>
                     Save
                   </Button>
-                  <Button size="sm" variant="ghost" onClick={() => setEditingNext(false)}>Cancel</Button>
+                  <Button size="sm" variant="ghost" disabled={updateProject.isPending} onClick={() => setEditingNext(false)}>Cancel</Button>
                 </div>
               </div>
             ) : (
@@ -410,22 +619,18 @@ export default function ProjectDetailPage() {
           )}
 
           {/* Good enough threshold */}
-          {project.goodEnoughThreshold && (
-            <div className="p-4 rounded-xl bg-muted/30 border border-border/60">
-              <p className="text-xs font-medium text-muted-foreground mb-1">Definition of "good enough"</p>
-              <p className="text-sm text-foreground">{project.goodEnoughThreshold}</p>
-            </div>
-          )}
+          <ProjectContextEditor key={`${projectId}:goodEnoughThreshold`} projectId={projectId} memberId={project.userId}
+            field="goodEnoughThreshold" value={project.goodEnoughThreshold} onSaved={acknowledgeProject} />
 
           {/* Status controls */}
-          <div className="flex gap-2 flex-wrap">
+          <div role="group" aria-label="Project status and removal" className="flex gap-2 flex-wrap">
             {(["idea", "mapped", "active", "paused", "completed"] as const).map((s) => (
               <button
                 key={s}
                 onClick={() => updateProject.mutate({ id: projectId, status: s })}
-                disabled={project.status === s}
+                disabled={project.status === s || updateProject.isPending || removalPending}
                 className={cn(
-                  "px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors",
+                  "min-h-[44px] px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors disabled:opacity-60",
                   project.status === s
                     ? "border-foreground/30 bg-foreground/5 text-foreground cursor-default"
                     : "border-border text-muted-foreground hover:border-foreground/20 hover:text-foreground"
@@ -434,7 +639,17 @@ export default function ProjectDetailPage() {
                 {s.charAt(0).toUpperCase() + s.slice(1)}
               </button>
             ))}
+            <Button variant="outline" size="sm" className="min-h-[44px] gap-1.5" disabled={project.status === "archived" || removalPending || updateProject.isPending}
+              onClick={() => { void removeProject("archive"); }}>
+              <Archive className="w-3.5 h-3.5" aria-hidden="true" />{archiveProject.isPending ? "Archiving…" : "Archive"}
+            </Button>
+            <Button variant="outline" size="sm" className="min-h-[44px] gap-1.5 text-destructive" disabled={removalPending || updateProject.isPending}
+              onClick={() => { setRemovalError(null); setDeleteOpen(true); }}>
+              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />Delete
+            </Button>
           </div>
+          {removalError && !deleteOpen && <p role="alert" className="text-sm text-destructive break-words">{removalError} Your project is still here. Please try again.</p>}
+          {project.status === "archived" && <p className="text-xs text-muted-foreground">This project, its files, notes and history are retained in Archived. Choose a status above to restore it to your working list.</p>}
 
           {/* Decisions list */}
           {projectDecisions && projectDecisions.length > 0 && (
@@ -703,8 +918,26 @@ export default function ProjectDetailPage() {
       {activeTab === "chat" && (
         <WorkspaceChatTab projectId={projectId} projectTitle={project.title} />
       )}
+      </div>
 
       {/* Modals */}
+      <Dialog open={deleteOpen} onOpenChange={open => { if (!removalPending) setDeleteOpen(open); }}>
+        <DialogContent showCloseButton={!removalPending}>
+          <DialogHeader>
+            <DialogTitle className="break-words">Delete “{project.title}”?</DialogTitle>
+            <DialogDescription>
+              This removes “{project.title}” from your working list. The project, files, notes and history are retained in Archived. You can recover it there and choose a status to restore it.
+            </DialogDescription>
+          </DialogHeader>
+          {removalError && <p role="alert" className="text-sm text-destructive break-words">{removalError} Please try again. Your project is still here.</p>}
+          <div className="flex justify-end gap-2 flex-wrap">
+            <Button variant="ghost" className="min-h-[44px]" disabled={removalPending} onClick={() => setDeleteOpen(false)}>Cancel</Button>
+            <Button variant="destructive" className="min-h-[44px]" disabled={removalPending} onClick={() => { void removeProject("delete"); }}>
+              {deleteProject.isPending ? "Deleting…" : "Delete project"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
       {reEntryOpen && <ReEntryModal projectId={projectId} onClose={() => setReEntryOpen(false)} />}
       {unstickTask && <UnstickModal task={unstickTask} onClose={() => setUnstickTask(null)} />}
       <FirstMovableStepModal

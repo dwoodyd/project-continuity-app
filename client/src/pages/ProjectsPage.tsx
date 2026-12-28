@@ -239,7 +239,7 @@ export default function ProjectsPage() {
   const [createOpen, setCreateOpen] = useState(false);
   const [filter, setFilter] = useState<ProjectStatus | "all">("all");
 
-  const { data: projects, refetch } = trpc.projects.list.useQuery();
+  const { data: projects, refetch } = trpc.projects.list.useQuery({ includeArchived: true });
   const { data: healthScores } = trpc.insights.getHealthScores.useQuery();
   const { data: checkInNudges } = trpc.projects.getCheckInNudges.useQuery(
     undefined,

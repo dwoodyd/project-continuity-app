@@ -8,6 +8,14 @@ Member-authored tasks remain in the durable task ledger until explicit member ac
 
 Keep the confirmed standalone PWA, iOS media serving, Today rotating Wren videos, neutral Focus landing, active Focus/body-doubling/PiP, watermark-free official Wren mappings, mobile bottom navigation, PayPal-only checkout, and device-local dates intact. Resume Point stays compact by default. Preserve working Manus authentication and existing member identities; the own-Google-client switch is on hold pending a proper account-linking migration.
 
+## Project management
+
+Existing project detail pages provide Archive, with a one-tap Undo toast restoring the prior status, and Delete, with a confirmation naming the project. Use the brief's permitted stronger archive action for soft-delete: remove it from the default All/Active lists while retaining the whole project, files, notes and history in Archived. Explain retention/recovery truthfully in the confirmation rather than claiming irreversible erasure. Do not delete member records or attachments during this build. Archived projects must be retrievable through the existing Archived filter and reopenable/restorable through status controls. All mutations are member-owned and acknowledge success only after database write/readback; errors leave the project/draft visible and retryable.
+
+Only the Projects screen opts its list query into archived rows. Existing pickers, summaries and other list consumers continue to omit archived projects by default.
+
+On Overview, always show Why this matters and Definition of good enough, including discoverable Add affordances for empty fields. Inline editors support explicit Save/Cancel, preserve unsaved drafts on refresh/failure, save either field independently and visibly return the persisted value after hard reload. Retain existing next-step edit, Re-Entry/context capture, files/upload, notes/chat, automatic timeline and clarity functionality. The six-tab strip sizes each tab to its full label using nonshrinking children and scrolls locally on narrow phones without label collision or whole-page overflow. Preserve all login, Wren/Focus/PiP, names, payments and continuity protections.
+
 ## Member name and Wren personalization
 
 The name entered during onboarding is the member's durable display name throughout Continuary and the name Wren uses. Signing out, signing in, a provider-name change, hard reloads, and a different device must not replace a saved app name with an email or provider name. Provider identity may seed a new or genuinely unnamed account, but an existing nonblank name remains member-controlled. Keep the existing account ID, email, authentication, billing and saved data unchanged; this is a display-name setting, not a new login username or account migration.

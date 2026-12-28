@@ -219,11 +219,11 @@ export async function updateUserProfile(userId: number, updates: Partial<InsertU
 }
 
 // ─── Projects ─────────────────────────────────────────────────────────────────
-export async function getProjects(userId: number): Promise<Project[]> {
+export async function getProjects(userId: number, includeArchived = false): Promise<Project[]> {
   const db = await getDb();
   if (!db) return [];
   return db.select().from(projects)
-    .where(and(eq(projects.userId, userId), ne(projects.status, "archived")))
+    .where(and(eq(projects.userId, userId), includeArchived ? undefined : ne(projects.status, "archived")))
     .orderBy(desc(projects.updatedAt));
 }
 
@@ -260,7 +260,7 @@ export async function createProject(project: InsertProject): Promise<number> {
 
 export async function updateProject(id: number, userId: number, updates: Partial<InsertProject>): Promise<void> {
   const db = await getDb();
-  if (!db) return;
+  if (!db) throw new Error("Database not available");
   await db.update(projects).set({ ...updates, lastTouchedAt: new Date() })
     .where(and(eq(projects.id, id), eq(projects.userId, userId)));
 }

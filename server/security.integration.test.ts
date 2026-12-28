@@ -403,6 +403,11 @@ describe("projects router — TC-1: 401 for unauthenticated requests", () => {
     await expectUnauthorized(() => caller.projects.archive({ id: 1 }));
   });
 
+  it("projects.delete rejects unauthenticated callers", async () => {
+    const caller = appRouter.createCaller(makeAnonCtx());
+    await expectUnauthorized(() => caller.projects.delete({ id: 1 }));
+  });
+
   it("projects.updateContextBreadcrumb rejects unauthenticated callers", async () => {
     const caller = appRouter.createCaller(makeAnonCtx());
     await expectUnauthorized(() =>
@@ -412,19 +417,59 @@ describe("projects router — TC-1: 401 for unauthenticated requests", () => {
 });
 
 describe("projects router — TC-2: IDOR prevention", () => {
-  it("projects.update passes authenticated userId to DB — cannot update another user's project", async () => {
+  it("projects.update prechecks ownership, scopes its write and verifies the persisted title", async () => {
+    vi.mocked(db.getProjectById)
+      .mockResolvedValueOnce({ id: 100, userId: 7, title: "Original" } as any)
+      .mockResolvedValueOnce({ id: 100, userId: 7, title: "Updated" } as any);
     vi.mocked(db.updateProject).mockResolvedValueOnce(undefined);
     const caller = appRouter.createCaller(makeCtx({ id: 7 }));
-    await caller.projects.update({ id: 100, title: "Hijack" });
+    expect(await caller.projects.update({ id: 100, title: "Updated" })).toEqual({ success: true });
     // updateProject must always receive the authenticated user's id as the second argument
     expect(db.updateProject).toHaveBeenCalledWith(100, 7, expect.any(Object));
+    expect(db.getProjectById).toHaveBeenNthCalledWith(1, 100, 7);
+    expect(db.getProjectById).toHaveBeenNthCalledWith(2, 100, 7);
+    expect(vi.mocked(db.getProjectById).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(db.updateProject).mock.invocationCallOrder[0]);
+    expect(vi.mocked(db.getProjectById).mock.invocationCallOrder[1]).toBeGreaterThan(vi.mocked(db.updateProject).mock.invocationCallOrder[0]);
   });
 
   it("projects.archive passes authenticated userId to DB", async () => {
+    vi.mocked(db.getProjectById)
+      .mockResolvedValueOnce({ id: 200, userId: 5, status: "active" } as any)
+      .mockResolvedValueOnce({ id: 200, userId: 5, status: "archived" } as any);
     vi.mocked(db.updateProject).mockResolvedValueOnce(undefined);
     const caller = appRouter.createCaller(makeCtx({ id: 5 }));
-    await caller.projects.archive({ id: 200 });
+    expect(await caller.projects.archive({ id: 200 })).toEqual({ success: true });
     expect(db.updateProject).toHaveBeenCalledWith(200, 5, expect.objectContaining({ status: "archived" }));
+    expect(db.getProjectById).toHaveBeenNthCalledWith(1, 200, 5);
+    expect(db.getProjectById).toHaveBeenNthCalledWith(2, 200, 5);
+  });
+
+  it("projects.delete is a member-scoped, verified archive write", async () => {
+    vi.mocked(db.getProjectById)
+      .mockResolvedValueOnce({ id: 200, userId: 5, status: "active" } as any)
+      .mockResolvedValueOnce({ id: 200, userId: 5, status: "archived" } as any);
+    const caller = appRouter.createCaller(makeCtx({ id: 5 }));
+    expect(await caller.projects.delete({ id: 200 })).toEqual({ success: true });
+    expect(db.updateProject).toHaveBeenCalledWith(200, 5, { status: "archived" });
+    expect(db.getProjectById).toHaveBeenNthCalledWith(1, 200, 5);
+    expect(db.getProjectById).toHaveBeenNthCalledWith(2, 200, 5);
+  });
+
+  it.each(["update", "archive", "delete"] as const)("projects.%s rejects forged or missing ids without writing or recording events", async (action) => {
+    const caller = appRouter.createCaller(makeCtx({ id: 7 }));
+    vi.mocked(db.getProjectById).mockResolvedValueOnce(undefined);
+    await expect(caller.projects[action]({ id: 999 })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(db.getProjectById).toHaveBeenCalledWith(999, 7);
+    expect(db.updateProject).not.toHaveBeenCalled();
+    expect(db.createProjectMemoryEvent).not.toHaveBeenCalled();
+  });
+
+  it.each(["update", "archive", "delete"] as const)("projects.%s cannot acknowledge a no-op or mismatching readback", async (action) => {
+    const existing = { id: 100, userId: 7, title: "Original", status: "active" };
+    vi.mocked(db.getProjectById).mockResolvedValueOnce(existing as any).mockResolvedValueOnce(existing as any);
+    const caller = appRouter.createCaller(makeCtx({ id: 7 }));
+    await expect(caller.projects[action]({ id: 100, title: "Updated" } as any)).rejects.toMatchObject({ code: "INTERNAL_SERVER_ERROR" });
+    expect(db.createProjectMemoryEvent).not.toHaveBeenCalled();
   });
 
   it("projects.updateContextBreadcrumb passes authenticated userId to DB", async () => {
@@ -439,7 +484,7 @@ describe("projects router — TC-2: IDOR prevention", () => {
     vi.mocked(db.getProjects).mockResolvedValueOnce(userAProjects as any);
     const caller = appRouter.createCaller(makeCtx({ id: 1 }));
     const result = await caller.projects.list();
-    expect(db.getProjects).toHaveBeenCalledWith(1);
+    expect(db.getProjects).toHaveBeenCalledWith(1, false);
     expect(result).toEqual(userAProjects);
   });
 });
@@ -457,6 +502,9 @@ describe("projects router — TC-3: SQL injection parameterisation", () => {
   });
 
   it("projects.update stores injection payload in blockers as parameterised value", async () => {
+    vi.mocked(db.getProjectById)
+      .mockResolvedValueOnce({ id: 1, userId: 1, blockers: null } as any)
+      .mockResolvedValueOnce({ id: 1, userId: 1, blockers: INJECTION_PAYLOAD } as any);
     vi.mocked(db.updateProject).mockResolvedValueOnce(undefined);
     const caller = appRouter.createCaller(makeCtx());
     await caller.projects.update({ id: 1, blockers: INJECTION_PAYLOAD });

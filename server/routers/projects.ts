@@ -11,6 +11,7 @@ import {
   updateProject,
 } from "../db";
 import { protectedProcedure, router } from "../_core/trpc";
+import type { InsertProject, Project } from "../../drizzle/schema";
 
 const projectStatusEnum = z.enum(["idea", "mapped", "active", "paused", "completed", "archived"]);
 const projectPhaseEnum = z.enum(["defining", "building", "refining", "publishing", "maintaining"]);
@@ -23,10 +24,37 @@ const milestoneSchema = z.object({
   goodEnoughThreshold: z.string().optional(),
 });
 
+// Both reads remain member-scoped. A matching row after the awaited write, not
+// an affected-row count or timeline event, is the acknowledgement of persistence.
+async function updateOwnedProject(id: number, userId: number, updates: Partial<InsertProject>) {
+  const existing = await getProjectById(id, userId);
+  if (!existing || existing.id !== id || existing.userId !== userId) {
+    throw new TRPCError({ code: "NOT_FOUND" });
+  }
+  await updateProject(id, userId, updates);
+  const saved = await getProjectById(id, userId);
+  if (!saved || saved.id !== id || saved.userId !== userId) {
+    throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Project save could not be verified. Please retry." });
+  }
+  for (const [field, expected] of Object.entries(updates)) {
+    if (expected === undefined) continue;
+    const actual = saved[field as keyof Project];
+    // Existing MySQL TIMESTAMP columns persist seconds, not milliseconds.
+    const matches = expected instanceof Date
+      ? actual instanceof Date && Math.floor(actual.getTime() / 1000) === Math.floor(expected.getTime() / 1000)
+      : actual === expected;
+    if (!matches) {
+      throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Project save could not be verified. Please retry." });
+    }
+  }
+}
+
 export const projectsRouter = router({
-  list: protectedProcedure.query(async ({ ctx }) => {
-    return getProjects(ctx.user.id);
-  }),
+  list: protectedProcedure
+    .input(z.object({ includeArchived: z.boolean().optional() }).optional())
+    .query(async ({ ctx, input }) => {
+      return getProjects(ctx.user.id, input?.includeArchived ?? false);
+    }),
 
   listActive: protectedProcedure.query(async ({ ctx }) => {
     return getActiveProjects(ctx.user.id);
@@ -117,10 +145,10 @@ export const projectsRouter = router({
     }))
     .mutation(async ({ ctx, input }) => {
       const { id, milestones, ...rest } = input;
-      const updates: Record<string, unknown> = { ...rest };
+      const updates: Partial<InsertProject> = { ...rest };
       if (milestones !== undefined) updates.milestones = JSON.stringify(milestones);
       if (rest.status === "completed") updates.completedAt = new Date();
-      await updateProject(id, ctx.user.id, updates as any);
+      await updateOwnedProject(id, ctx.user.id, updates);
 
       // Record meaningful changes in project memory timeline
       try {
@@ -180,7 +208,7 @@ export const projectsRouter = router({
       archiveSummary: z.string().optional(),
     }))
     .mutation(async ({ ctx, input }) => {
-      await updateProject(input.id, ctx.user.id, {
+      await updateOwnedProject(input.id, ctx.user.id, {
         status: "archived",
         archiveSummary: input.archiveSummary,
       });
@@ -191,6 +219,25 @@ export const projectsRouter = router({
           projectId: input.id,
           eventType: "milestone",
           content: `Project archived${input.archiveSummary ? `: ${input.archiveSummary.substring(0, 300)}` : ""}`,
+        });
+      } catch (_) { /* non-blocking */ }
+
+      return { success: true };
+    }),
+
+  // The confirmed stronger archive action retains all project/member records,
+  // attachments and history. Existing update(status) remains the restore path.
+  delete: protectedProcedure
+    .input(z.object({ id: z.number() }))
+    .mutation(async ({ ctx, input }) => {
+      await updateOwnedProject(input.id, ctx.user.id, { status: "archived" });
+
+      try {
+        await createProjectMemoryEvent({
+          userId: ctx.user.id,
+          projectId: input.id,
+          eventType: "milestone",
+          content: "Project removed from active lists; retained in Archived for recovery.",
         });
       } catch (_) { /* non-blocking */ }
 
