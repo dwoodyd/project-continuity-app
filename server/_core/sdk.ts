@@ -8,6 +8,7 @@ import { randomUUID } from "crypto";
 import type { User } from "../../drizzle/schema";
 import * as db from "../db";
 import { ENV } from "./env";
+import { continuaryAuthService } from "../continuaryAuth/service";
 import type {
   ExchangeTokenRequest,
   ExchangeTokenResponse,
@@ -41,6 +42,8 @@ export type AuthenticatedUser = User & {
   _sessionExp: number;
   taskUid?: string;
   isCron?: boolean;
+  _authSource?: "continuary" | "manus";
+  _authLinkPending?: boolean;
 };
 
 function buildCronUser(userInfo: GetUserInfoWithJwtResponse): AuthenticatedUser {
@@ -359,6 +362,12 @@ class SDKServer {
       }
     }
 
+    // App-owned auth has its own cookie and immutable canonical mapping. It
+    // never changes the Manus cookie, and scheduled credentials above are
+    // deliberately handled before any human-session resolver.
+    const appUser = await continuaryAuthService.resolveSession(req).catch(() => null);
+    if (appUser) return appUser as AuthenticatedUser;
+
     // Regular member authentication flow.
     const session = await this.verifySession(sessionCookie);
 
@@ -418,6 +427,8 @@ class SDKServer {
     return Object.assign(user, {
       _sessionJti: session.jti,
       _sessionExp: session.exp,
+      _authSource: "manus" as const,
+      _authLinkPending: await continuaryAuthService.isLinkPending(req),
     }) as AuthenticatedUser;
   }
 }

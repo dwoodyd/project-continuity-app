@@ -1,17 +1,22 @@
+import { resolveAuthReturnTo } from "./auth/signInModel";
+
 export { COOKIE_NAME, ONE_YEAR_MS } from "@shared/const";
 
-// Generate login URL at runtime so redirect URI reflects the current origin.
-export const getLoginUrl = () => {
-  const oauthPortalUrl = import.meta.env.VITE_OAUTH_PORTAL_URL;
-  const appId = import.meta.env.VITE_APP_ID;
-  const redirectUri = `${window.location.origin}/api/oauth/callback`;
-  const state = btoa(redirectUri);
+/** Public entry stays on the Continuary origin, preserving an internal destination. */
+export const getLoginUrl = (returnTo?: string) => {
+  const destination = resolveAuthReturnTo(returnTo);
+  return `/sign-in?${new URLSearchParams({ returnTo: destination }).toString()}`;
+};
 
-  const url = new URL(`${oauthPortalUrl}/app-auth`);
-  url.searchParams.set("appId", appId);
-  url.searchParams.set("redirectUri", redirectUri);
-  url.searchParams.set("state", state);
-  url.searchParams.set("type", "signIn");
+/** Explicit legacy fallback. Never call the branded helper from this path. */
+export const getManusLoginUrl = (returnTo?: string) => {
+  const destination = resolveAuthReturnTo(returnTo);
+  return `/api/continuary-auth/manus/start?${new URLSearchParams({ returnTo: destination }).toString()}`;
+};
 
-  return url.toString();
+/** Fresh Manus proof returns to the branded link flow, not directly to member data. */
+export const getManusLinkUrl = (returnTo?: string) => {
+  const destination = resolveAuthReturnTo(returnTo);
+  const linkReturn = `/sign-in?${new URLSearchParams({ link: "1", returnTo: destination }).toString()}`;
+  return `/api/continuary-auth/manus/start?${new URLSearchParams({ returnTo: linkReturn }).toString()}`;
 };

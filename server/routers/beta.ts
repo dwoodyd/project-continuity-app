@@ -15,6 +15,7 @@ import { eq, and, isNull, lte, count } from "drizzle-orm";
 import crypto from "crypto";
 import { claimPublicFoundingSeat, FOUNDING_CAP, FOUNDING_TRIAL_DAYS } from "../foundingCap";
 import { invalidateFoundingSlots } from "../foundingSlots";
+import { canClaimWithAuth, foundingEligibility } from "../continuaryAuth/eligibility";
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 const COHORT_UNLOCK_DAYS = 14; // previous cohort must be this old before next opens
@@ -81,11 +82,13 @@ export const betaRouter = {
    * seat race-safe. Manual codes and referrals remain separate paths.
    */
   claimFoundingSeat: protectedProcedure.mutation(async ({ ctx }) => {
+    const auth = await foundingEligibility(ctx.user, ctx.req);
+    if (!canClaimWithAuth(auth)) return { granted: false, linkPending: true };
     if (ctx.user.role === "admin" || ctx.user.isFoundingMember || ctx.user.inviteCode) {
       return { granted: true, alreadyClaimed: true };
     }
 
-    const result = await claimPublicFoundingSeat(ctx.user.id);
+    const result = await claimPublicFoundingSeat(ctx.user.id, auth);
     if (result.granted && !result.alreadyClaimed) invalidateFoundingSlots();
     return result;
   }),

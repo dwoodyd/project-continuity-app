@@ -14,6 +14,7 @@ import { OnboardingPageWithCallback } from "./pages/OnboardingPage";
 import Home from "./pages/Home";
 import OnboardingPage from "./pages/OnboardingPage";
 import LandingPage from "./pages/LandingPage";
+import SignInPage from "./pages/SignInPage";
 import NotFound from "@/pages/NotFound";
 
 // ── Lazy loaded: deferred until the route is first visited ─────────────────
@@ -83,6 +84,8 @@ function Router({ onPreviewIntro }: { onPreviewIntro: () => void }) {
   return (
     <Suspense fallback={<PageLoader />}>
       <Switch>
+        <Route path="/sign-in" component={SignInPage} />
+        <Route path="/signin" component={SignInPage} />
         <Route path="/onboarding" component={OnboardingPage} />
         <Route path="/focus-mode" component={FocusModePage} />
         {/* /study is Single Focus Mode — full-screen, no sidebar. Must be outside AppLayout. */}

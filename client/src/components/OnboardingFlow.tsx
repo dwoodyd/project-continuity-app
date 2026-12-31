@@ -1091,12 +1091,14 @@ export function OnboardingFlow({ onSkip }: Props) {
                         style={{ ...ctaWarmStyle, textDecoration: "none", display: "inline-block" }}
                         onClick={handleFinish}
                       >
-                        Keep my thread
+                        Start free
                       </a>
                       <button style={ghostBtnStyle} onClick={() => goTo(1)}>
                         Watch the demo again
                       </button>
                     </div>
+                    <p style={whisperStyle}>First 100 members get 90 days of Pro, no card, and a locked founding rate.</p>
+                    <p style={whisperStyle}>Your founding rate stays locked for as long as you stay subscribed.</p>
                   </DelayedCTA>
                 </>
               )}

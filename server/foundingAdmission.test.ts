@@ -38,15 +38,18 @@ describe("frictionless founding admission", () => {
     const source = read("client/src/components/AppLayout.tsx");
     expect(source).toContain("trpc.beta.claimFoundingSeat.useMutation()");
     expect(source).toContain("pendingManualInvite");
-    expect(source).toContain('navigate("/invite-gate")');
+    expect(source).not.toContain('navigate("/invite-gate")');
+    expect(source).toContain("FoundingAdmissionNotice");
+    expect(source).toContain("linkPending");
   });
 
-  it("makes /apply use instant sign-in while seats remain and the waitlist when full", () => {
+  it("makes /apply use Start free even when seats are full with an optional waitlist", () => {
     const source = read("client/src/pages/ApplyPage.tsx");
     expect(source).toContain("trpc.founding.slots.useQuery");
     expect(source).toContain("const seatsAreFull = slots?.remaining === 0");
-    expect(source).toContain('href={getLoginUrl()}');
-    expect(source).toContain("Sign in to claim your seat →");
+    expect(source).toContain('href="/sign-in"');
+    expect(source).toContain("Start free");
+    expect(source).toContain("Free access does not depend on joining.");
     expect(source).toContain("trpc.waitlist.join.useMutation");
     expect(source).toContain("Founding seats are full.");
     expect(source).toContain("Join the waitlist");

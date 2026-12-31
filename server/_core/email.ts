@@ -73,6 +73,7 @@ export function buildInviteCodeEmail(opts: {
   const canonicalBase = "https://app.continuary.app";
   const deepLink = `${canonicalBase}/invite/${encodeURIComponent(opts.inviteCode)}`;
   const fallbackSignin = `${canonicalBase}/invite-gate`;
+  const freeStartLink = `${canonicalBase}/sign-in`;
   const subject = "Your seat is ready — welcome to Continuary";
 
   const html = `
@@ -106,13 +107,13 @@ export function buildInviteCodeEmail(opts: {
                 Hi ${opts.recipientName},
               </p>
               <p style="margin:0 0 16px;font-size:15px;line-height:1.8;color:rgba(240,237,230,0.75);font-family:'Arial',sans-serif;">
-                We read your application. You're in.
+                Your personal invite code is ready. You can also Start free without a code.
               </p>
               <p style="margin:0 0 16px;font-size:15px;line-height:1.8;color:rgba(240,237,230,0.75);font-family:'Arial',sans-serif;">
-                You're one of the first hundred — which means a few things. You have full access to Continuary during the beta, free for the first 90 days. After that, your founding rate is locked for life: <strong style="color:#f0ede6;">$4.99/mo Pro</strong> or <strong style="color:#f0ede6;">$9.99/mo Keeper</strong> (or $39.99&nbsp;/&nbsp;$79.99 yearly). Founding members never pay retail. Not at renewal, not in five years, not ever.
+                First 100 members get 90 days of Pro, no card, and a locked founding rate. Your founding rate stays locked for as long as you stay subscribed. Paid founding plans are <strong style="color:#f0ede6;">$4.99/mo Pro</strong> or <strong style="color:#f0ede6;">$9.99/mo Keeper</strong> (or $39.99&nbsp;/&nbsp;$79.99 yearly).
               </p>
               <p style="margin:0;font-size:15px;line-height:1.8;color:rgba(240,237,230,0.75);font-family:'Arial',sans-serif;">
-                One click below opens Continuary. The first time you visit, Wren will introduce herself and walk you to your first check-in. There's no password to remember — every sign-in uses Manus OAuth tied to this email.
+                Start free below to sign in to Continuary. Your personal invite code can be redeemed separately. Wren will introduce herself and walk you to your first check-in.
               </p>
             </td>
           </tr>
@@ -120,14 +121,14 @@ export function buildInviteCodeEmail(opts: {
           <!-- CTA button -->
           <tr>
             <td style="padding:36px 0 24px;text-align:center;">
-              <a href="${deepLink}"
+              <a href="${freeStartLink}"
                  style="display:inline-block;background:#f5a623;color:#080a0f;text-decoration:none;font-family:'Arial',sans-serif;font-size:16px;font-weight:700;padding:18px 40px;border-radius:100px;letter-spacing:0.02em;">
-                Open Continuary →
+                Start free
               </a>
               <p style="margin:16px 0 0;font-size:12px;color:rgba(240,237,230,0.35);font-family:'Arial',sans-serif;">
-                If the button doesn't work, your code is
+                To redeem your optional personal invite, your code is
                 <span style="font-family:'Courier New',monospace;color:rgba(245,166,35,0.8);letter-spacing:0.08em;">${opts.inviteCode}</span>
-                — enter it at <a href="${fallbackSignin}" style="color:rgba(245,166,35,0.6);">${fallbackSignin}</a>.
+                — <a href="${deepLink}" style="color:rgba(245,166,35,0.6);">redeem your invite</a> or enter it at <a href="${fallbackSignin}" style="color:rgba(245,166,35,0.6);">${fallbackSignin}</a>.
               </p>
             </td>
           </tr>
@@ -158,7 +159,7 @@ export function buildInviteCodeEmail(opts: {
           <tr>
             <td style="border-top:1px solid rgba(255,255,255,0.08);padding-top:20px;">
               <p style="margin:0;font-size:11px;color:rgba(240,237,230,0.25);font-family:'Arial',sans-serif;line-height:1.6;">
-                This invite is unique to you. It expires in 30 days. If you didn't apply, you can ignore this.<br/>
+                This personal invite is unique to you and expires in 30 days. A code is not required for Free access. If you did not request this email, you can ignore it.<br/>
                 Silicon Wren · <a href="https://continuary.app" style="color:rgba(245,166,35,0.4);">continuary.app</a>
               </p>
             </td>
@@ -182,7 +183,7 @@ export function buildInviteCodeEmail(opts: {
 export function buildApplicationConfirmationEmail(opts: {
   recipientName: string;
 }): { subject: string; html: string } {
-  const subject = "You're in the queue — Continuary Founding Member";
+  const subject = "Start free — Continuary";
   const html = `
 <!DOCTYPE html>
 <html lang="en">
@@ -214,13 +215,13 @@ export function buildApplicationConfirmationEmail(opts: {
                 Hi ${opts.recipientName},
               </p>
               <p style="margin:0 0 16px;font-size:15px;line-height:1.8;color:rgba(240,237,230,0.75);font-family:'Arial',sans-serif;">
-                Something just landed in our inbox that we're genuinely glad to read.
+                We received your message. You can Start free now.
               </p>
               <p style="margin:0 0 16px;font-size:15px;line-height:1.8;color:rgba(240,237,230,0.75);font-family:'Arial',sans-serif;">
-                You applied for a founding member seat — and that means you're one of the first 100 people who will shape what Continuary becomes. Not just as a user, but as someone whose patterns, frustrations, and small wins will directly influence what we build next.
+                First 100 members get 90 days of Pro, no card, and a locked founding rate.
               </p>
               <p style="margin:0 0 16px;font-size:15px;line-height:1.8;color:rgba(240,237,230,0.75);font-family:'Arial',sans-serif;">
-                We read every application personally. We're not filtering for credentials or productivity credentials — we're looking for people who know what it feels like to lose the thread, and who want something that helps them find it again.
+                No application approval is required to Start free. If founding seats are full, you can still use Free and the waitlist is optional.
               </p>
             </td>
           </tr>
@@ -230,7 +231,7 @@ export function buildApplicationConfirmationEmail(opts: {
             <td style="padding:28px 0 32px;">
               <p style="margin:0 0 12px;font-size:11px;letter-spacing:0.14em;text-transform:uppercase;color:rgba(245,166,35,0.6);font-family:'Arial',sans-serif;">WHAT HAPPENS NEXT</p>
               <p style="margin:0;font-size:15px;line-height:1.8;color:rgba(240,237,230,0.65);font-family:'Arial',sans-serif;">
-                We'll review your application and reach out to this address within a few days. When we do, we'll share your founding member access details, your locked-in rate, and what the first few weeks of beta look like.
+                Your founding rate stays locked for as long as you stay subscribed. <a href="https://app.continuary.app/sign-in" style="color:#f5a623;">Start free</a>. Your message does not reserve a founding seat.
               </p>
               <p style="margin:16px 0 0;font-size:15px;line-height:1.8;color:rgba(240,237,230,0.65);font-family:'Arial',sans-serif;">
                 In the meantime, if anything comes to mind — questions, second thoughts, or something you forgot to mention — just reply here. This goes to a real inbox.
@@ -242,7 +243,7 @@ export function buildApplicationConfirmationEmail(opts: {
           <tr>
             <td style="border-top:1px solid rgba(255,255,255,0.08);padding-top:20px;">
               <p style="margin:0;font-size:11px;color:rgba(240,237,230,0.25);font-family:'Arial',sans-serif;line-height:1.6;">
-                You're receiving this because you applied for a founding member seat at Continuary.<br/>
+                You are receiving this because you sent Continuary a founding-member enquiry. No approval is needed for Free access.<br/>
                 Silicon Wren · <a href="https://continuary.app" style="color:rgba(245,166,35,0.4);">continuary.app</a>
               </p>
             </td>

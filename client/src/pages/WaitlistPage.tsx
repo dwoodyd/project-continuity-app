@@ -39,8 +39,8 @@ export default function WaitlistPage() {
         style={{ background: "oklch(0.09 0.015 240)", color: "oklch(0.97 0.01 80)" }}
       >
         <PageMeta
-          title="Join the Waitlist"
-          description="Founding seats are limited to 100. Join the Continuary waitlist and we'll reach out when a seat opens."
+          title="Optional Founding Waitlist"
+          description="Start free even when founding seats are full. Joining the founding waitlist is optional."
           path="/waitlist"
         />
         <div className="max-w-md w-full text-center space-y-6">
@@ -52,16 +52,16 @@ export default function WaitlistPage() {
             You're on the list. ✦
           </h1>
           <p className="text-base leading-relaxed" style={{ color: "oklch(0.75 0.01 240)" }}>
-            We'll reach out when a founding seat opens. Thank you for your patience.
+            Your waitlist request is saved. You can use Continuary on Free now.
           </p>
           <p className="text-sm" style={{ color: "oklch(0.60 0.01 240)" }}>
-            A confirmation has been sent to{" "}
+            Your request is saved for{" "}
             <strong style={{ color: "oklch(0.74 0.14 72)" }}>{email}</strong>.
           </p>
           <div className="pt-4">
-            <Link href="/">
+            <Link href="/sign-in">
               <Button variant="outline" className="gap-2" style={{ borderColor: "oklch(0.74 0.14 72 / 0.3)", color: "oklch(0.74 0.14 72)" }}>
-                <ArrowLeft size={16} /> Back to Continuary
+                Start free
               </Button>
             </Link>
           </div>
@@ -76,8 +76,8 @@ export default function WaitlistPage() {
       style={{ background: "oklch(0.09 0.015 240)", color: "oklch(0.97 0.01 80)" }}
     >
       <PageMeta
-        title="Join the Waitlist"
-        description="Founding seats are limited to 100. Join the Continuary waitlist and we'll reach out when a seat opens."
+        title="Optional Founding Waitlist"
+        description="Start free even when founding seats are full. Joining the founding waitlist is optional."
         path="/waitlist"
       />
       <div className="max-w-md w-full space-y-8">
@@ -92,7 +92,7 @@ export default function WaitlistPage() {
             className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold tracking-wide"
             style={{ border: "1px solid oklch(0.74 0.14 72 / 0.25)", color: "oklch(0.74 0.14 72)", background: "oklch(0.74 0.14 72 / 0.06)" }}
           >
-            Founding seats are full
+            Optional founding waitlist
           </div>
           <h1
             className="text-3xl font-bold leading-tight"
@@ -101,8 +101,14 @@ export default function WaitlistPage() {
             Join the waitlist.
           </h1>
           <p className="text-sm leading-relaxed" style={{ color: "oklch(0.65 0.01 240)" }}>
-            We'll reach out personally when a seat opens. No spam — just one message when it's your turn.
+            Start free now. Joining this list is optional and does not reserve a founding seat.
           </p>
+        </div>
+
+        <div className="space-y-3">
+          <Link href="/sign-in"><Button className="w-full h-12 font-semibold" style={{ background: "oklch(0.74 0.14 72)", color: "#080a0f" }}>Start free</Button></Link>
+          <p className="text-sm leading-relaxed" style={{ color: "oklch(0.75 0.01 240)" }}>First 100 members get 90 days of Pro, no card, and a locked founding rate.</p>
+          <p className="text-sm leading-relaxed" style={{ color: "oklch(0.75 0.01 240)" }}>Your founding rate stays locked for as long as you stay subscribed.</p>
         </div>
 
         {/* Form */}
@@ -160,7 +166,7 @@ export default function WaitlistPage() {
         {/* Footer */}
         <p className="text-xs text-center" style={{ color: "oklch(0.45 0.01 240)" }}>
           Already have an invite code?{" "}
-          <Link href="/" className="underline" style={{ color: "oklch(0.74 0.14 72)" }}>Sign in here</Link>.
+          <Link href="/invite-gate" className="underline" style={{ color: "oklch(0.74 0.14 72)" }}>Redeem it here</Link>.
         </p>
       </div>
     </div>

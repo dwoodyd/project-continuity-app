@@ -391,17 +391,17 @@ async function processUserNotifications(userId: number): Promise<void> {
           const daysLeftTriggers: Record<number, PushMsg> = {
             7: {
               title: "7 days left. Lock in your founding rate.",
-              body: "Your 90-day founding window closes soon. Secure your rate for life.",
+              body: "Your founding trial ends soon. Your founding rate stays locked for as long as you stay subscribed.",
               tag: "founding-7days",
             },
             3: {
               title: "3 days. We’ve loved building this with you.",
-              body: "Lock in your founding rate before your trial ends.",
+              body: "Choose a paid plan when you are ready, or continue on Free.",
               tag: "founding-3days",
             },
             0: {
               title: "Today’s the day. Keep going.",
-              body: "Your founding member trial ends today. Convert now to keep your thread.",
+              body: "Your founding trial ends today. Continue on Free or choose a paid plan. Your saved work stays available.",
               tag: "founding-day90",
             },
           };

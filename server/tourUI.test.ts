@@ -33,6 +33,13 @@ beforeAll(async () => {
     jsx: "automatic",
     alias: { "@": resolve(root, "client/src") },
     define: { "process.env.NODE_ENV": '"test"' },
+    plugins: [{
+      name: "signed-in-tour-fixture",
+      setup(builder) {
+        builder.onResolve({ filter: /_core\/hooks\/useAuth$/ }, () => ({ path: "signed-in-auth", namespace: "tour-fixture" }));
+        builder.onLoad({ filter: /.*/, namespace: "tour-fixture" }, () => ({ contents: "export const useAuth = () => ({ user: { id: 1 } });", loader: "js" }));
+      },
+    }],
   });
   bundle = built.outputFiles[0].text;
   browser = await chromium.launch({

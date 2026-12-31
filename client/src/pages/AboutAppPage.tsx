@@ -467,7 +467,7 @@ export default function AboutAppPage() {
         {/* ── Pricing link ── */}
         <div className="text-center mb-6">
           {(user as any)?.isFoundingMember ? (
-            <p className="text-xs" style={{ color: 'oklch(0.82 0.14 65 / 0.7)' }}>✦ Founding member — your rate is locked for life.</p>
+            <p className="text-xs" style={{ color: 'oklch(0.82 0.14 65 / 0.7)' }}>Founding Member. Your founding rate stays locked for as long as you stay subscribed.</p>
           ) : (
             <p className="text-xs text-white/35">
               Not yet a founding member?{" "}

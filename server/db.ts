@@ -3,6 +3,7 @@ import { TRPCError } from "@trpc/server";
 import { drizzle } from "drizzle-orm/mysql2";
 import { createBoundedDatabasePool } from "./_core/databasePool";
 import { addDay } from "./utils/dateUtils";
+import { deleteContinuaryAuthMetadata } from "./continuaryAuth/deletion";
 import {
   CheckIn,
   DailyPlan,
@@ -1657,7 +1658,7 @@ export async function deleteAllUserData(userId: number): Promise<void> {
   await db.delete(projects).where(eq(projects.userId, userId));
   // Parent tables last
   await db.delete(userProfiles).where(eq(userProfiles.userId, userId));
-  await db.delete(users).where(eq(users.id, userId));
+  await deleteContinuaryAuthMetadata(db, userId, tx => tx.delete(users).where(eq(users.id, userId)));
 }
 
 // ─── Beta Invite Helpers ──────────────────────────────────────────────────────

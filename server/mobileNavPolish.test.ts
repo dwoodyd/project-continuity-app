@@ -47,8 +47,8 @@ describe("mobile navigation and polish", () => {
   it("keeps app entry actions reachable and vertically centers the sign-in surface", () => {
     const layout = source("client", "src", "components", "AppLayout.tsx");
     expect(layout).toContain('min-h-[100dvh]');
-    expect(layout).toContain('Claim your founding seat');
-    expect(layout).toContain('href="/apply"');
+    expect(layout).toContain('Start free');
+    expect(layout).toContain('href={getLoginUrl()}');
     expect(layout).toContain('href="/tour"');
     expect(layout).toContain('Take the tour');
   });

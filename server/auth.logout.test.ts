@@ -49,7 +49,9 @@ describe("auth.logout", () => {
     const result = await caller.auth.logout();
 
     expect(result).toEqual({ success: true });
-    expect(clearedCookies).toHaveLength(1);
+    expect(clearedCookies.map(cookie => cookie.name)).toContain("__Secure-continuary.session_token");
+    expect(clearedCookies.map(cookie => cookie.name)).toContain("continuary.session_token");
+    expect(clearedCookies.map(cookie => cookie.name)).toContain("continuary_auth_challenge");
     expect(clearedCookies[0]?.name).toBe(COOKIE_NAME);
     expect(clearedCookies[0]?.options).toMatchObject({
       maxAge: -1,

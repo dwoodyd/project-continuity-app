@@ -30,7 +30,7 @@ export default function InviteGatePage() {
   const [raw, setRaw] = useState(() => stripFormatting(pending.toUpperCase()));
   const [entered, setEntered] = useState(false);
   const [success, setSuccess] = useState(false);
-  const [waitlistMode, setWaitlistMode] = useState(!pending);
+  const [waitlistMode, setWaitlistMode] = useState(false);
   const [waitlistEmail, setWaitlistEmail] = useState("");
   const [waitlistSubmitted, setWaitlistSubmitted] = useState(false);
   const [shake, setShake] = useState(false);
@@ -173,7 +173,7 @@ export default function InviteGatePage() {
           zIndex: 1,
         }}
       >
-        Private Beta
+        Optional code redemption
       </div>
 
       {/* Headline */}
@@ -193,7 +193,7 @@ export default function InviteGatePage() {
           zIndex: 1,
         }}
       >
-        {success ? "You're in." : waitlistSubmitted ? "You're on the list." : waitlistMode ? "Founding seats are full for now." : "Enter your invite code."}
+        {success ? "You're in." : waitlistSubmitted ? "You're on the list." : waitlistMode ? "Get notified about founding seats." : "Enter your invite code."}
       </h1>
 
       {/* Sub */}
@@ -215,11 +215,19 @@ export default function InviteGatePage() {
         {success
           ? "Taking you in now\u2026"
           : waitlistSubmitted
-            ? "We’ll email you the moment a founding seat opens."
+            ? "Your waitlist request is saved. You can still Start free."
             : waitlistMode
-              ? "Join the waitlist and we’ll let you know the moment a seat opens."
-              : "Continuary is currently invite-only. Paste or type your 24-character code below."}
+              ? "The waitlist is optional. You can use Continuary on Free without a code."
+              : "A code is optional. Paste or type your 24-character invite code below, or Start free."}
       </p>
+
+      {!success && (
+        <div style={{ width: "100%", maxWidth: "22rem", position: "relative", zIndex: 1, textAlign: "center", marginBottom: "1.5rem" }}>
+          <a href="/sign-in" style={{ display: "block", padding: "1rem 1.5rem", borderRadius: "100px", background: "oklch(0.80 0.14 72)", color: "#080a0f", fontWeight: 700, textDecoration: "none" }}>Start free</a>
+          <p style={{ marginTop: "1rem", color: "rgba(255,255,255,0.75)", fontSize: "0.8rem", lineHeight: 1.6 }}>First 100 members get 90 days of Pro, no card, and a locked founding rate.</p>
+          <p style={{ color: "rgba(255,255,255,0.75)", fontSize: "0.8rem", lineHeight: 1.6 }}>Your founding rate stays locked for as long as you stay subscribed.</p>
+        </div>
+      )}
 
       {!success && waitlistMode && !waitlistSubmitted && (
         <form
@@ -397,7 +405,7 @@ export default function InviteGatePage() {
           ) : success ? (
             "Welcome to Continuary \u2713"
           ) : (
-            "Unlock access"
+            "Redeem invite code"
           )}
         </button>
       </form>}

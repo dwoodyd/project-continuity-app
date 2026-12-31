@@ -1,4 +1,5 @@
 import { useAuth } from "@/_core/hooks/useAuth";
+import { hasActiveFoundingTrial } from "@/lib/foundingTrialDisplay";
 import { trpc } from "@/lib/trpc";
 import { cn } from "@/lib/utils";
 import { buildWrenToneDirective, WREN_TONE_PRESETS, type WrenTonePreset } from "@/lib/wrenToneClient";
@@ -1341,6 +1342,7 @@ export default function SettingsPage() {
             const isFoundingMember = billingStatus.isFoundingMember;
             const daysRemaining = billingStatus.daysRemaining;
             const betaEnd = billingStatus.betaEndDate ? new Date(billingStatus.betaEndDate) : null;
+            const activeFoundingTrial = hasActiveFoundingTrial(billingStatus);
 
             if (bs === "trialing_no_card" || bs === null || bs === undefined) {
               return (
@@ -1350,9 +1352,9 @@ export default function SettingsPage() {
                       <Crown className="w-4 h-4 text-amber-400" />
                     </div>
                     <div>
-                      <p className="text-sm font-semibold text-foreground">Beta access — no card required</p>
+                      <p className="text-sm font-semibold text-foreground">{activeFoundingTrial ? "Your founding trial is active" : "Free tier"}</p>
                       <p className="text-xs text-muted-foreground">
-                        {daysRemaining !== null ? `${daysRemaining} days remaining` : betaEnd ? `Ends ${betaEnd.toLocaleDateString()}` : "Full access during beta"}
+                        {activeFoundingTrial ? (daysRemaining !== null ? `${daysRemaining} days remaining` : betaEnd ? `Ends ${betaEnd.toLocaleDateString()}` : "Pro access, no card required") : isFoundingMember ? "Your founding trial is no longer active" : "Free access, no card required"}
                       </p>
                     </div>
                     {isFoundingMember && (
@@ -1360,11 +1362,11 @@ export default function SettingsPage() {
                     )}
                   </div>
                   <p className="text-xs text-muted-foreground leading-relaxed">
-                    You have full access to all features during the beta period. No payment is required now.
-                    When you're ready to lock in your {isFoundingMember ? "founding rate for life" : "plan"}, you can upgrade at any time.
+                    {activeFoundingTrial ? "Your founding trial includes Pro access with no card required." : "You can continue on Free or choose a paid plan when you are ready."}
+                    {isFoundingMember && " Your founding rate stays locked for as long as you stay subscribed."}
                   </p>
                   <Button size="sm" className="bg-amber-500 hover:bg-amber-400 text-black font-semibold" onClick={() => navigate("/pro")}>
-                    {isFoundingMember ? "Lock in my founding rate" : "View plans"}
+                    {isFoundingMember ? "View paid founding plans" : "View paid plans"}
                   </Button>
                 </div>
               );
@@ -1389,13 +1391,13 @@ export default function SettingsPage() {
                   </div>
                   {isFoundingMember && (
                     <div className="rounded-lg bg-amber-500/5 border border-amber-500/15 p-3 space-y-1">
-                      <p className="text-xs font-semibold text-amber-300">Your founding rate is locked for life</p>
+                      <p className="text-xs font-semibold text-amber-300">Your founding rate stays locked for as long as you stay subscribed.</p>
                       <p className="text-xs text-white/50">Pro: $4.99/mo or $39.99/yr · Keeper: $9.99/mo or $79.99/yr</p>
                       <p className="text-[10px] text-white/30">Retail rates after cohort: Pro $7.99/mo · Keeper $14.99/mo</p>
                     </div>
                   )}
                   <Button size="sm" className="bg-amber-500 hover:bg-amber-400 text-black font-semibold" onClick={() => navigate("/pro")}>
-                    {isFoundingMember ? "Lock in my founding rate" : "Upgrade to Pro"}
+                    {isFoundingMember ? "View paid founding plans" : "View paid plans"}
                   </Button>
                 </div>
               );
@@ -1424,7 +1426,7 @@ export default function SettingsPage() {
                   </div>
                   {isFoundingMember && (
                     <p className="text-xs text-muted-foreground">
-                      Your founding rate is locked for life — it never increases even as retail pricing rises.
+                      Your founding rate stays locked for as long as you stay subscribed.
                     </p>
                   )}
                   <div className="flex gap-2">
@@ -1445,8 +1447,8 @@ export default function SettingsPage() {
               <p className="text-sm font-semibold text-foreground">Founding member perks</p>
               <ul className="space-y-2">
                 {[
-                  "Free during beta — 90 days Pro access, no card required",
-                  "Founding rate locked for life — never increases",
+                  hasActiveFoundingTrial(billingStatus) ? "Your founding trial is active. Pro access, no card required." : "Founding trial: 90 days of Pro, no card required. Check your trial status above.",
+                  "Your founding rate stays locked for as long as you stay subscribed.",
                   "Direct line to the founder — DM + monthly office hours (Keeper)",
                   "First access to Lifewoven and Operator House",
                   "Founding Member badge in app",

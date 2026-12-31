@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import { Link } from "wouter";
+import { useAuth } from "@/_core/hooks/useAuth";
 import WrenPlayer, { type WrenClip } from "@/components/WrenPlayer";
 import { PageMeta } from "@/components/PageMeta";
 import { WREN_STILLS, WREN_TOUR_MEDIA } from "@/lib/wrenClips";
@@ -58,6 +59,7 @@ const panelStyle = {
 const primaryStyle = { background: amber, color: "oklch(0.12 0.02 240)" };
 
 export default function TourPage() {
+  const { user } = useAuth();
   const [initialPractice] = useState(readTourPractice);
   // Every entry opens Welcome; retained practice never restores tour position.
   const [step, setStep] = useState<TourStep>("intro");
@@ -125,7 +127,7 @@ export default function TourPage() {
             </span>
           </div>
           <Link
-            href="/"
+            href={user ? "/" : "/sign-in"}
             onClick={() => clearTourPractice()}
             aria-label="Skip tour and open Today"
             className="inline-flex min-h-11 items-center rounded-lg border border-amber-300/30 px-4 text-sm text-amber-100 transition-colors hover:bg-white/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
@@ -215,7 +217,7 @@ export default function TourPage() {
                     >
                       {step === "intro"
                         ? "Welcome to Continuary"
-                        : "Founding Member Access"}
+                        : "Start free"}
                     </p>
                     <h1
                       className="text-3xl md:text-5xl font-brand leading-tight"
@@ -414,12 +416,12 @@ export default function TourPage() {
                     </div>
                   </div>
                   <Link
-                    href="/"
+                    href={user ? "/" : "/sign-in"}
                     onClick={() => clearTourPractice()}
                     className="inline-flex min-h-11 items-center rounded-xl px-8 py-3 font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
                     style={primaryStyle}
                   >
-                    Start in Today →
+                    {user ? "Start in Today →" : "Start free"}
                   </Link>
                   <div
                     className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm"

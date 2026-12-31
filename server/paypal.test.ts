@@ -39,8 +39,9 @@ describe("PayPal credentials", () => {
     const source = readFileSync(resolve(process.cwd(), "client/src/pages/ProPage.tsx"), "utf8");
     expect(source).not.toContain("No card required during beta");
     expect(source).not.toContain("No card now — beta access stays free");
-    expect(source).toContain("Secure checkout through PayPal");
-    expect(source).toContain("Choose ${tierName} at this rate");
+    expect(source).toContain("Secure checkout via PayPal");
+    expect(source).toContain("Subscribe to ${tierName} (paid)");
+    expect(source).toContain("Paid subscription through PayPal.");
   });
 
   it("sends checkout returns to the confirmation route and public pricing fallback", () => {

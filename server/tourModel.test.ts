@@ -40,7 +40,7 @@ describe("six-card optional tour model", () => {
       "Single Focus Mode"
     );
     expect(TOUR_COPY.invite.body.join(" ")).toContain(
-      "Pro $4.99 and Keeper $9.99"
+      "First 100 members get 90 days of Pro, no card, and a locked founding rate."
     );
   });
   it("keeps the requested reentry lines, evidence title and tab-only practice caveat", () => {

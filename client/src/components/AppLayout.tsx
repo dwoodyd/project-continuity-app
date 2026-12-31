@@ -11,6 +11,10 @@
 import { useAuth } from "@/_core/hooks/useAuth";
 import { DashboardLayoutSkeleton } from "./DashboardLayoutSkeleton";
 import { getLoginUrl } from "@/const";
+import { useQuery } from "@tanstack/react-query";
+import { getAuthConfig } from "@/auth/api";
+import { AUTH_SUPPORT_COPY, canAutomaticallyClaimFoundingSeat, clearSuccessfulAuthReturnTo, resolveAuthReturnTo } from "@/auth/signInModel";
+import { FoundingAdmissionNotice } from "@/auth/FoundingAdmissionNotice";
 import { cn } from "@/lib/utils";
 import {
   Anchor,
@@ -263,8 +267,19 @@ export default function AppLayout({ children, onPreviewIntro }: AppLayoutProps) 
   const { isAuthenticated, loading: authLoading, logout, user } = useAuth();
   const utils = trpc.useUtils();
   const claimFoundingSeat = trpc.beta.claimFoundingSeat.useMutation();
-  const [admissionState, setAdmissionState] = useState<"idle" | "claiming" | "full" | "granted">("idle");
+  const authConfigQuery = useQuery({
+    queryKey: ["continuary-auth-config", user?.id],
+    queryFn: getAuthConfig,
+    enabled: isAuthenticated,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    staleTime: 0,
+  });
+  const linkPending = authConfigQuery.data?.linkPending === true;
+  const [admissionState, setAdmissionState] = useState<"idle" | "claiming" | "full" | "unavailable" | "granted">("idle");
   const admissionAttemptedRef = useRef(false);
+  const [admissionRetry, setAdmissionRetry] = useState(0);
   const { theme, toggleTheme } = useTheme();
   useEffect(() => {
     const exact = INTERNAL_PAGE_TITLES[location];
@@ -528,7 +543,7 @@ export default function AppLayout({ children, onPreviewIntro }: AppLayoutProps) 
     profile?.aiConsentGiven === false;
 
   const pendingManualInvite = typeof window !== "undefined" && !!sessionStorage.getItem("pendingInviteCode");
-  const needsAutomaticAdmission = !!(
+  const potentiallyNeedsAutomaticAdmission = !!(
     isAuthenticated &&
     user &&
     user.role !== "admin" &&
@@ -537,10 +552,20 @@ export default function AppLayout({ children, onPreviewIntro }: AppLayoutProps) 
     location !== "/invite-gate" &&
     !location.startsWith("/redeem-referral")
   );
+  const needsAutomaticAdmission = potentiallyNeedsAutomaticAdmission && canAutomaticallyClaimFoundingSeat(authConfigQuery.data ?? null);
+  const admissionFinished = admissionState === "full" || admissionState === "unavailable" || admissionState === "granted";
 
-  // Frictionless founding admission. This is intentionally before the onboarding
-  // gate: a new person either gets a seat and proceeds to onboarding, or sees the
-  // cap-full waitlist—not a temporary code wall.
+  // Pending linking never claims a seat. Capacity/failure is optional, not an admission gate.
+  useEffect(() => {
+    if (!isAuthenticated || !linkPending) return;
+    window.location.assign(`/sign-in?${new URLSearchParams({ link: "1", returnTo: resolveAuthReturnTo() }).toString()}`);
+  }, [isAuthenticated, linkPending]);
+
+  useEffect(() => {
+    admissionAttemptedRef.current = false;
+    setAdmissionState("idle");
+  }, [user?.id]);
+
   useEffect(() => {
     if (!needsAutomaticAdmission || admissionAttemptedRef.current) return;
     admissionAttemptedRef.current = true;
@@ -554,15 +579,26 @@ export default function AppLayout({ children, onPreviewIntro }: AppLayoutProps) 
           await utils.settings.getProfile.invalidate();
           return;
         }
-        setAdmissionState("full");
-        navigate("/invite-gate");
+        setAdmissionState("full" in result && result.full === true ? "full" : "unavailable");
       })
       .catch(() => {
-        // Preserve a usable manual-code path if the admission request cannot run.
-        setAdmissionState("full");
-        navigate("/invite-gate");
+        setAdmissionState("unavailable");
       });
-  }, [needsAutomaticAdmission, claimFoundingSeat, utils.auth.me, utils.settings.getProfile, navigate]);
+  }, [needsAutomaticAdmission, claimFoundingSeat, utils.auth.me, utils.settings.getProfile, admissionRetry]);
+
+  const retryFoundingAdmission = () => {
+    if (admissionState === "claiming" || linkPending) return;
+    if (authConfigQuery.isError) {
+      void authConfigQuery.refetch();
+      return;
+    }
+    admissionAttemptedRef.current = false;
+    setAdmissionState("idle");
+    setAdmissionRetry((value) => value + 1);
+  };
+  const foundingNotice = potentiallyNeedsAutomaticAdmission && !linkPending
+    ? <FoundingAdmissionNotice status={authConfigQuery.isError ? "unavailable" : admissionState} onRetry={retryFoundingAdmission} />
+    : null;
 
   // Onboarding gate — admin users bypass entirely (they may not have a profile yet)
   useEffect(() => {
@@ -571,10 +607,12 @@ export default function AppLayout({ children, onPreviewIntro }: AppLayoutProps) 
       user &&
       user.role === "admin"
     ) return; // admins skip onboarding
-    if (!needsAutomaticAdmission && isAuthenticated && profile && profile.onboardingCompleted === false && location !== "/onboarding") {
+    if (!linkPending && !authConfigQuery.isPending && (!needsAutomaticAdmission || admissionFinished) && isAuthenticated && profile && profile.onboardingCompleted === false && location !== "/onboarding") {
+      if (admissionState === "full") notify.info("The first 100 founding places are full. You can continue on Free. The waitlist is optional.", { duration: 8000 });
+      if (admissionState === "unavailable" || authConfigQuery.isError) notify.info("We could not confirm founding availability. You can continue on Free and check again when you choose.", { duration: 8000 });
       navigate("/onboarding");
     }
-  }, [needsAutomaticAdmission, isAuthenticated, user, profile, navigate, location]);
+  }, [linkPending, authConfigQuery.isPending, authConfigQuery.isError, needsAutomaticAdmission, admissionFinished, admissionState, isAuthenticated, user, profile, navigate, location]);
 
   // Auth error toast
   useEffect(() => {
@@ -590,21 +628,21 @@ export default function AppLayout({ children, onPreviewIntro }: AppLayoutProps) 
 
   // Return-path redirect: after OAuth completes, navigate to the stored path (e.g. /onboarding)
   useEffect(() => {
-    if (isAuthenticated && !authLoading) {
-      const returnPath = localStorage.getItem("continuary_return_path");
-      if (returnPath && returnPath !== "/" && returnPath !== "/landing") {
-        localStorage.removeItem("continuary_return_path");
-        navigate(returnPath);
+    if (isAuthenticated && !authLoading && authConfigQuery.data?.authenticated && !linkPending) {
+      const returnPath = resolveAuthReturnTo();
+      clearSuccessfulAuthReturnTo();
+      if (returnPath !== "/" && returnPath !== "/landing" && returnPath !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
+        window.location.assign(returnPath);
       }
     }
-  }, [isAuthenticated, authLoading, navigate]);
+  }, [isAuthenticated, authLoading, authConfigQuery.data, linkPending]);
 
   // ── Unified loading state (P2-D) ─────────────────────────────────────────────
   // Wait for auth.me AND profile to resolve before deciding which gate to show.
   // This prevents the sequential flicker: authLoading → onboarding → invite-gate.
   // profileLoading is only relevant once we know the user is authenticated.
   const profileLoading = isAuthenticated && profile === undefined;
-  const autoAdmissionResolving = needsAutomaticAdmission && admissionState !== "full" && admissionState !== "granted";
+  const autoAdmissionResolving = potentiallyNeedsAutomaticAdmission && (authConfigQuery.isPending || (needsAutomaticAdmission && !admissionFinished));
   const authGateResolving = authLoading || profileLoading || autoAdmissionResolving;
   const [authResolutionTimedOut, setAuthResolutionTimedOut] = useState(false);
   const [authRecoverySigningIn, setAuthRecoverySigningIn] = useState(false);
@@ -698,13 +736,14 @@ export default function AppLayout({ children, onPreviewIntro }: AppLayoutProps) 
                 Continuary keeps your thread. Pick up exactly where you left off.
               </p>
               <a
-                href="/apply"
+                href={getLoginUrl()}
                 className="flex items-center justify-center gap-2 w-full px-5 py-3 rounded-xl text-sm font-semibold hover:opacity-90 active:scale-[0.98] transition-all shadow-md"
                 style={{ background:'#EFA201', color:'#080F26', boxShadow:'0 4px 12px rgb(232 160 48 / 0.24)' }}
               >
-                Claim your founding seat
+                Start free
                 <ChevronRight className="w-4 h-4" />
               </a>
+              <p className="text-sm text-center mt-3 leading-relaxed" style={{ color:'#B8C2D3' }}>{AUTH_SUPPORT_COPY}</p>
               <a
                 href={getLoginUrl()}
                 onClick={() => {
@@ -995,6 +1034,7 @@ export default function AppLayout({ children, onPreviewIntro }: AppLayoutProps) 
             height: isFocusRoute ? "100%" : undefined,
           }}
         >
+          {!isFocusRoute && foundingNotice}
           {isFocusRoute ? children : <div key={location} className="route-thread-enter">{children}</div>}
         </main>
 
@@ -1138,6 +1178,7 @@ export default function AppLayout({ children, onPreviewIntro }: AppLayoutProps) 
 
         {/* Page content */}
         <main ref={mainScrollRef} id="main-content" className={isFocusRoute ? "flex-1 overflow-hidden h-full" : "flex-1 overflow-y-auto overscroll-contain pb-[calc(11rem+env(safe-area-inset-bottom))]"} style={isFocusRoute || !isDesktopMode ? undefined : { scrollbarGutter: "stable" }}>
+          {!isFocusRoute && foundingNotice}
           {isFocusRoute ? children : <div key={location} className="route-thread-enter">{children}</div>}
         </main>
 

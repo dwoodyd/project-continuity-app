@@ -75,7 +75,7 @@ const PRICING_TABLE: PricingRow[] = [
 ];
 
 function Cell({ value }: { value: string | boolean }) {
-  if (value === true) return <Check className="w-4 h-4 text-[#D89218] mx-auto" />;
+  if (value === true) return <Check className="w-4 h-4 text-foreground mx-auto" />;
   if (value === false) return <X className="w-4 h-4 text-[#6B6F68] mx-auto" />;
   return <span className="text-xs text-[#6B6F68] text-center block">{value as string}</span>;
 }
@@ -100,9 +100,10 @@ export default function ProPage() {
   const foundingTier = status?.foundingTier ?? null;
   const isPro = status?.isPro ?? false;
   const isActive = billingStatus === "active";
+  const showFoundingOffer = isFoundingMember || (!user && slots?.remaining !== 0);
 
   const handleUpgrade = async (planKey: PlanKey, tierLabel: string) => {
-    if (!user) { window.open("https://continuary.app/#apply", "_blank"); return; }
+    if (!user) { navigate("/sign-in"); return; }
     try {
       notify.info(`Redirecting to PayPal…`, { description: `Opening secure checkout for ${tierLabel}.` });
       const { approvalUrl } = await createSub.mutateAsync({ origin: window.location.origin, planKey });
@@ -137,23 +138,23 @@ export default function ProPage() {
   // Checkout starts a live PayPal subscription, so every label and helper line
   // must be clear that choosing a paid plan begins payment now.
   const getCtaLabel = (tier: "pro" | "keeper"): { label: string; sublabel?: string; disabled: boolean; variant: "current" | "upgrade" | "downgrade" | "lock" | "apply" } => {
-    if (!user) return { label: "Apply for access", disabled: false, variant: "apply" };
+    if (!user) return { label: "Start free", disabled: false, variant: "apply" };
     if (!isActive) {
       const tierName = tier === "pro" ? "Pro" : "Keeper";
       if (isFoundingMember) {
         return {
-          label: `Choose ${tierName} at this rate`,
-          sublabel: "Secure checkout through PayPal. Your founding rate stays locked while you remain subscribed.",
+          label: `Subscribe to ${tierName} (paid)`,
+          sublabel: "Paid subscription through PayPal. Your founding rate stays locked for as long as you stay subscribed.",
           disabled: false, variant: "lock",
         };
       }
-      return { label: `Subscribe to ${tierName}`, disabled: false, variant: "lock" };
+      return { label: `Subscribe to ${tierName} (paid)`, disabled: false, variant: "lock" };
     }
     const currentTier = foundingTier ?? (isPro ? "pro" : null);
     if (currentTier === tier) return { label: "Your active plan", disabled: true, variant: "current" };
-    if (tier === "keeper" && currentTier === "pro") return { label: "Upgrade to Keeper", disabled: false, variant: "upgrade" };
-    if (tier === "pro" && currentTier === "keeper") return { label: "Switch to Pro", disabled: false, variant: "downgrade" };
-    return { label: `Subscribe to ${tier === "pro" ? "Pro" : "Keeper"}`, disabled: false, variant: "lock" };
+    if (tier === "keeper" && currentTier === "pro") return { label: "Upgrade to Keeper (paid)", disabled: false, variant: "upgrade" };
+    if (tier === "pro" && currentTier === "keeper") return { label: "Switch to Pro (paid)", disabled: false, variant: "downgrade" };
+    return { label: `Subscribe to ${tier === "pro" ? "Pro" : "Keeper"} (paid)`, disabled: false, variant: "lock" };
   };
 
   if (isLoading && user) return (
@@ -166,10 +167,10 @@ export default function ProPage() {
     <>
       <PageMeta
         title="Continuary Pricing — Free, Pro & Keeper Plans"
-        description="Founding rates locked for life: Pro $4.99/mo, Keeper $9.99/mo. Free tier always available. 100 founding slots — reviewed personally."
+        description="First 100 members get 90 days of Pro, no card, and a locked founding rate. Your founding rate stays locked for as long as you stay subscribed."
         path="/pricing"
       />
-    <main id="main-content" className="public-theme-surface min-h-screen bg-[#F4F5F2] text-[#2A2D28]" style={{ paddingBottom: "max(env(safe-area-inset-bottom,0px),2rem)" }}>
+    <main id="main-content" className="public-theme-surface min-h-screen bg-[#F4F5F2] dark:bg-background text-[#2A2D28]" style={{ paddingBottom: "max(env(safe-area-inset-bottom,0px),2rem)" }}>
       {/* Header */}
       <header className="sticky top-0 z-10 bg-[#F4F5F2] border-b border-[#D3D6D0] px-4 py-3 flex items-center gap-3">
         <button onClick={() => navigate("/")} className="min-h-11 min-w-11 p-1.5 hover:bg-[#E6E8E3] transition-colors" aria-label="Back to Continuary home">
@@ -181,14 +182,14 @@ export default function ProPage() {
         </div>
         {isFoundingMember && (
           <div className="flex items-center gap-1.5 px-2 py-1 border border-[#D89218]/30 bg-[#F8E5DF]">
-            <Crown size={12} className="text-[#D89218]" />
-            <span className="text-xs text-[#D89218] font-semibold tracking-wide">FOUNDING MEMBER</span>
+            <Crown size={12} className="text-foreground" />
+            <span className="text-xs text-foreground font-semibold tracking-wide">FOUNDING MEMBER</span>
           </div>
         )}
         {!isFoundingMember && isPro && (
           <div className="flex items-center gap-1.5">
-            <Star size={14} className="text-[#D89218]" />
-            <span className="text-xs text-[#D89218] font-medium">Pro active</span>
+            <Star size={14} className="text-foreground" />
+            <span className="text-xs text-foreground font-medium">Pro active</span>
           </div>
         )}
       </header>
@@ -199,20 +200,19 @@ export default function ProPage() {
           <div className="mb-6 px-4 py-3 rounded-xl border border-[#D89218]/30 bg-[#F8E5DF] flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs text-[#6B6F68]">
               {slots?.remaining === 0
-                ? "Founding seats are full. Join the waitlist and we'll reach out when one opens."
-                : "Continuary is currently invite-only. No account needed to see pricing."}
+                ? "Founding seats are full. You can still Start free. The waitlist is optional."
+                : "First 100 members get 90 days of Pro, no card, and a locked founding rate."}
             </p>
-            {slots?.remaining === 0 ? (
-              <a href="/waitlist"
-                className="inline-flex min-h-11 items-center text-xs text-[#D89218] font-semibold hover:text-[#D89218] transition-colors">
-                Join the waitlist →
+            <div className="flex flex-wrap items-center gap-3">
+              <a href="/sign-in" className="inline-flex min-h-11 items-center text-sm text-foreground font-semibold underline underline-offset-4">
+                Start free
               </a>
-            ) : (
-              <a href="https://continuary.app/#apply" target="_blank" rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center text-xs text-[#D89218] font-semibold hover:text-[#D89218] transition-colors">
-                Apply for a slot →
-              </a>
-            )}
+              {slots?.remaining === 0 && (
+                <a href="/waitlist" className="inline-flex min-h-11 items-center text-xs text-foreground underline underline-offset-4">
+                  Join the waitlist (optional)
+                </a>
+              )}
+            </div>
           </div>
         )}
 
@@ -220,38 +220,43 @@ export default function ProPage() {
         <div className="text-center mb-8">
           {isFoundingMember ? (
             <>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#D89218]/30 text-[#D89218] text-xs font-semibold tracking-wide mb-4">
-                <Crown className="w-3 h-3" /> Your founding rate is locked for life
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#D89218]/30 text-foreground text-xs font-semibold tracking-wide mb-4">
+                <Crown className="w-3 h-3" /> Founding Member
               </div>
-              <h1 className="font-brand text-3xl text-[#2A2D28] mb-3">
+              <h1 className="font-brand text-3xl text-foreground mb-3" style={{ color: "var(--foreground)" }}>
                 {isActive ? "Your thread is fully supported." : "Choose your founding plan whenever you're ready."}
               </h1>
               <p className="text-[#6B6F68] text-sm leading-relaxed max-w-sm mx-auto">
                 {isActive
-                  ? "Founding rate. Locked for life. Thank you for being here."
-                  : "Your founding rate stays locked while you remain subscribed — it never increases even as retail pricing rises."}
+                  ? "Your founding rate stays locked for as long as you stay subscribed."
+                  : "Your founding rate stays locked for as long as you stay subscribed."}
               </p>
             </>
           ) : (
             <>
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#D89218]/30 text-[#D89218] text-xs font-semibold tracking-wide mb-4">
-                <Sparkles className="w-3 h-3" /> Founding rates available now
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#D89218]/30 text-foreground text-xs font-semibold tracking-wide mb-4">
+                <Sparkles className="w-3 h-3" /> Start with Free
               </div>
-              <h1 className="font-brand text-3xl text-[#2A2D28] mb-3">Start free. Go deeper when you're ready.</h1>
+              <h1 className="font-brand text-3xl text-foreground mb-3" style={{ color: "var(--foreground)" }}>Start free. Go deeper when you're ready.</h1>
               <p className="text-[#6B6F68] text-sm leading-relaxed max-w-sm mx-auto">
-                Founding rates are locked for life.{" "}
+                First 100 members get 90 days of Pro, no card, and a locked founding rate.{" "}
                 {slotsError || slots === undefined ? (
-                  <span>100 slots total — reviewed personally.</span>
+                  <span>Free access is available while seat availability is checked.</span>
                 ) : slots.remaining === 0 ? (
-                  <span className="text-[#D89218] font-semibold">Founding seats are full — join the waitlist.</span>
+                  <span className="text-foreground font-semibold">Founding seats are full. Start free; the waitlist is optional.</span>
                 ) : slots.remaining <= 5 ? (
-                  <span className="text-[#D89218] font-semibold">Only {slots.remaining} founding {slots.remaining === 1 ? "seat" : "seats"} left.</span>
+                  <span className="text-foreground font-semibold">Only {slots.remaining} founding {slots.remaining === 1 ? "seat" : "seats"} left.</span>
                 ) : (
                   <span>{slots.remaining} of 100 founding seats left.</span>
                 )}
               </p>
             </>
           )}
+        </div>
+
+        <div className="mb-8 text-center space-y-3">
+          <Button onClick={() => navigate(user ? "/" : "/sign-in")} className="font-semibold text-primary-foreground">Start free</Button>
+          <p className="text-sm text-[#6B6F68]">Your founding rate stays locked for as long as you stay subscribed.</p>
         </div>
 
         <aside className="mb-8 border-y border-[#D3D6D0] py-4 text-center" aria-label="Your data and exports">
@@ -270,7 +275,7 @@ export default function ProPage() {
             <button onClick={() => setBilling("annual")}
               className={`px-4 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 ${billing === "annual" ? "bg-[#E6E8E3] text-[#2A2D28]" : "text-[#6B6F68] hover:text-[#6B6F68]"}`}>
               Annual
-              <span className="text-[#2A2D28] text-xs font-bold bg-[#DDE0DA] border border-[#C9CCC5] px-1.5 py-0.5 rounded-full">SAVE ~33%</span>
+              <span className="text-[#2A2D28] text-xs font-bold bg-[#DDE0DA] border border-[#C9CCC5] px-1.5 py-0.5 rounded-full">{showFoundingOffer ? "SAVE ~33%" : "SAVE ~17%"}</span>
             </button>
           </div>
         </div>
@@ -285,7 +290,7 @@ export default function ProPage() {
             </div>
             <div className="flex items-baseline gap-1">
               <span className="text-2xl font-bold text-[#2A2D28]">$0</span>
-              <span className="text-sm text-[#6B6F68]">forever</span>
+              <span className="text-sm text-[#6B6F68]">Free plan</span>
             </div>
             <ul className="space-y-1.5 flex-1">
               {[
@@ -307,11 +312,11 @@ export default function ProPage() {
             </ul>
             {user ? (
               <Button variant="outline" size="sm" className="w-full bg-transparent border-[#D3D6D0] text-[#6B6F68]" onClick={() => navigate("/")}>
-                Continue free
+                Start free
               </Button>
             ) : (
               <Button variant="outline" size="sm" className="w-full bg-transparent border-[#D3D6D0] text-[#6B6F68]"
-                onClick={() => window.open("https://continuary.app", "_blank")}>
+                onClick={() => navigate("/sign-in")}>
                 Start free
               </Button>
             )}
@@ -320,10 +325,10 @@ export default function ProPage() {
         {/* Pro */}
         {(() => {
           const p = PRICING.pro;
-          // Always lead with founding price — it's the active offer during beta
-          const monthly = p.foundingMonthly;
-          const annual = p.foundingAnnual;
-          const annualEquiv = p.foundingAnnualEquiv;
+          // Show the actual paid rate for this member; public founding prices are an eligible offer.
+          const monthly = showFoundingOffer ? p.foundingMonthly : p.retailMonthly;
+          const annual = showFoundingOffer ? p.foundingAnnual : p.retailAnnual;
+          const annualEquiv = showFoundingOffer ? p.foundingAnnualEquiv : (Number(p.retailAnnual) / 12).toFixed(2);
           const displayPrice = billing === "annual" ? annual : monthly;
           const retailStrike = billing === "annual" ? p.retailAnnual : p.retailMonthly; // always shown
           const cta = getCtaLabel("pro");
@@ -332,7 +337,7 @@ export default function ProPage() {
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <span className="font-semibold text-[#2A2D28] text-sm">Pro</span>
-                  <Badge variant="outline" className="text-xs bg-[#F8E5DF] text-[#D89218] border-[#D89218]/30">Founding Rate</Badge>
+                  <Badge variant="outline" className="text-xs bg-[#F8E5DF] text-foreground border-[#D89218]/30">{showFoundingOffer ? "Founding Rate" : "Retail Rate"}</Badge>
                 </div>
                 <p className="text-xs text-[#6B6F68]">Your daily thread, always on.</p>
               </div>
@@ -340,13 +345,12 @@ export default function ProPage() {
                 <div className="flex items-baseline gap-1">
                   <span className="text-2xl font-bold text-[#2A2D28]">${displayPrice}</span>
                   <span className="text-sm text-[#6B6F68]">/ {billing === "annual" ? "yr" : "mo"}</span>
-                  <span className="text-xs text-[#6B6F68] line-through ml-1">${retailStrike}</span>
-                  <span className="text-xs text-[#6B6F68] ml-0.5">at launch</span>
+                  {showFoundingOffer && <span className="text-xs text-[#6B6F68] ml-1">Retail ${retailStrike}</span>}
                 </div>
                 {billing === "annual" && (
-                  <p className="text-xs text-emerald-400 font-semibold mt-0.5">≈ ${annualEquiv} / mo · <span className="text-emerald-300">save ~33%</span></p>
+                  <p className="text-xs text-emerald-700 dark:text-emerald-300 font-semibold mt-0.5">≈ ${annualEquiv} / mo · <span className="text-emerald-700 dark:text-emerald-300">{showFoundingOffer ? "save ~33%" : "save ~17%"}</span></p>
                 )}
-                <p className="text-xs text-[#D89218]/60 mt-0.5">Founding rate — locked for life</p>
+                <p className="text-xs text-[#6B6F68] mt-0.5">{showFoundingOffer ? "Your founding rate stays locked for as long as you stay subscribed." : "Paid subscription through PayPal."}</p>
               </div>
                 <ul className="space-y-1.5 flex-1">
                   {[
@@ -358,14 +362,14 @@ export default function ProPage() {
                     "Priority support — direct founder access",
                   ].map((f) => (
                     <li key={f} className="flex items-start gap-2 text-xs text-[#6B6F68]">
-                      <Check size={11} className="text-[#D89218] mt-0.5 shrink-0" />{f}
+                      <Check size={11} className="text-foreground mt-0.5 shrink-0" />{f}
                     </li>
                   ))}
                 </ul>
                 <div className="space-y-1.5">
                   <Button
                     size="sm"
-                    className={`w-full font-semibold ${cta.disabled ? "bg-[#E6E8E3] text-[#6B6F68] cursor-default" : "bg-[#D89218] hover:bg-[#AB3823] text-white"}`}
+                    className={`w-full font-semibold ${cta.disabled ? "bg-[#E6E8E3] text-[#6B6F68] cursor-default" : "bg-[#D89218] hover:bg-[#AB3823] text-primary-foreground hover:text-white"}`}
                     onClick={() => !cta.disabled && handleUpgrade(getPlanKey("pro"), "Pro")}
                     disabled={cta.disabled || createSub.isPending}
                   >
@@ -382,10 +386,10 @@ export default function ProPage() {
         {/* Keeper */}
         {(() => {
           const k = PRICING.keeper;
-          // Always lead with founding price — it's the active offer during beta
-          const monthly = k.foundingMonthly;
-          const annual = k.foundingAnnual;
-          const annualEquiv = k.foundingAnnualEquiv;
+          // Show the actual paid rate for this member; public founding prices are an eligible offer.
+          const monthly = showFoundingOffer ? k.foundingMonthly : k.retailMonthly;
+          const annual = showFoundingOffer ? k.foundingAnnual : k.retailAnnual;
+          const annualEquiv = showFoundingOffer ? k.foundingAnnualEquiv : (Number(k.retailAnnual) / 12).toFixed(2);
           const displayPrice = billing === "annual" ? annual : monthly;
           const retailStrike = billing === "annual" ? k.retailAnnual : k.retailMonthly; // always shown
           const cta = getCtaLabel("keeper");
@@ -394,7 +398,7 @@ export default function ProPage() {
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <span className="font-semibold text-[#2A2D28] text-sm">Keeper</span>
-                  <Badge variant="outline" className="text-xs bg-[#F8E5DF] text-[#D89218] border-[#D89218]/30">Founding Rate</Badge>
+                  <Badge variant="outline" className="text-xs bg-[#F8E5DF] text-foreground border-[#D89218]/30">{showFoundingOffer ? "Founding Rate" : "Retail Rate"}</Badge>
                 </div>
                 <p className="text-xs text-[#6B6F68]">For those who go deeper.</p>
               </div>
@@ -402,13 +406,12 @@ export default function ProPage() {
                 <div className="flex items-baseline gap-1">
                   <span className="text-2xl font-bold text-[#2A2D28]">${displayPrice}</span>
                   <span className="text-sm text-[#6B6F68]">/ {billing === "annual" ? "yr" : "mo"}</span>
-                  <span className="text-xs text-[#6B6F68] line-through ml-1">${retailStrike}</span>
-                  <span className="text-xs text-[#6B6F68] ml-0.5">at launch</span>
+                  {showFoundingOffer && <span className="text-xs text-[#6B6F68] ml-1">Retail ${retailStrike}</span>}
                 </div>
                 {billing === "annual" && (
-                  <p className="text-xs text-emerald-400 font-semibold mt-0.5">≈ ${annualEquiv} / mo · <span className="text-emerald-300">save ~33%</span></p>
+                  <p className="text-xs text-emerald-700 dark:text-emerald-300 font-semibold mt-0.5">≈ ${annualEquiv} / mo · <span className="text-emerald-700 dark:text-emerald-300">{showFoundingOffer ? "save ~33%" : "save ~17%"}</span></p>
                 )}
-                <p className="text-xs text-[#D89218]/60 mt-0.5">Founding rate — locked for life</p>
+                <p className="text-xs text-[#6B6F68] mt-0.5">{showFoundingOffer ? "Your founding rate stays locked for as long as you stay subscribed." : "Paid subscription through PayPal."}</p>
               </div>
                 <ul className="space-y-1.5 flex-1">
                   {[
@@ -419,14 +422,14 @@ export default function ProPage() {
                     "Monthly office hours with founder",
                   ].map((f) => (
                     <li key={f} className="flex items-start gap-2 text-xs text-[#6B6F68]">
-                      <Check size={11} className="text-[#D89218] mt-0.5 shrink-0" />{f}
+                      <Check size={11} className="text-foreground mt-0.5 shrink-0" />{f}
                     </li>
                   ))}
                 </ul>
                 <div className="space-y-1.5">
                   <Button
                     size="sm"
-                    className={`w-full font-semibold ${cta.disabled ? "bg-[#E6E8E3] text-[#6B6F68] cursor-default" : "bg-[#D89218] hover:bg-[#AB3823] text-white"}`}
+                    className={`w-full font-semibold ${cta.disabled ? "bg-[#E6E8E3] text-[#6B6F68] cursor-default" : "bg-[#D89218] hover:bg-[#AB3823] text-primary-foreground hover:text-white"}`}
                     onClick={() => !cta.disabled && handleUpgrade(getPlanKey("keeper"), "Keeper")}
                     disabled={cta.disabled || createSub.isPending}
                   >
@@ -469,8 +472,8 @@ export default function ProPage() {
                 <div className="grid grid-cols-[1fr_auto_auto_auto] bg-[#E6E8E3]">
                   <div className="px-4 py-3 text-xs font-semibold uppercase tracking-widest text-[#6B6F68]">Feature</div>
                   <div className="px-4 py-3 text-xs font-semibold uppercase tracking-widest text-[#6B6F68] text-center w-20">Free</div>
-                  <div className="px-4 py-3 text-xs font-semibold uppercase tracking-widest text-[#D89218] text-center w-20">Pro</div>
-                  <div className="px-4 py-3 text-xs font-semibold uppercase tracking-widest text-[#D89218] text-center w-20">Keeper</div>
+                  <div className="px-4 py-3 text-xs font-semibold uppercase tracking-widest text-foreground text-center w-20">Pro</div>
+                  <div className="px-4 py-3 text-xs font-semibold uppercase tracking-widest text-foreground text-center w-20">Keeper</div>
                 </div>
                 {PRICING_TABLE.map((row, i) => (
                   <div key={row.feature} className="grid grid-cols-[1fr_auto_auto_auto] border-t border-[#D3D6D0]"
@@ -500,7 +503,7 @@ export default function ProPage() {
           {[
             {
               q: "What happens after the founding slots fill?",
-              a: "Once all 100 founding slots are claimed, pricing moves to retail rates ($7.99/mo Pro, $14.99/mo Keeper). Founding members keep their rate locked for as long as they stay subscribed — it never increases.",
+              a: "Once all 100 founding seats are claimed, new members can still Start free. The waitlist is optional. Paid retail plans are $7.99/mo Pro and $14.99/mo Keeper. Your founding rate stays locked for as long as you stay subscribed.",
             },
             {
               q: "Can I cancel anytime?",
@@ -539,17 +542,17 @@ export default function ProPage() {
         <p className="text-[#6B6F68] text-xs">
           Continuary works alongside{" "}
             <a href="https://www.soulengineer.online/books" target="_blank" rel="noopener noreferrer"
-              className="text-[#6B6F68] hover:text-[#D89218] transition-colors underline underline-offset-2">
+              className="text-[#6B6F68] hover:text-foreground transition-colors underline underline-offset-2">
               Permission to Start
             </a>
             {" "}— the companion book, now available in{" "}
             <a href="https://www.soulengineer.online/books" target="_blank" rel="noopener noreferrer"
-              className="text-[#6B6F68] hover:text-[#D89218] transition-colors underline underline-offset-2">
+              className="text-[#6B6F68] hover:text-foreground transition-colors underline underline-offset-2">
               digital
             </a>
             {" "}and{" "}
             <a href="https://a.co/d/0bvqj6jD" target="_blank" rel="noopener noreferrer"
-              className="text-[#6B6F68] hover:text-[#D89218] transition-colors underline underline-offset-2">
+              className="text-[#6B6F68] hover:text-foreground transition-colors underline underline-offset-2">
               paperback
             </a>
             .
@@ -559,9 +562,9 @@ export default function ProPage() {
               className="text-xs text-[#6B6F68] hover:text-[#6B6F68] transition-colors">
               An app from Soul Engineer →
             </a>
-            <a href="https://continuary.app/#apply" target="_blank" rel="noopener noreferrer"
-              className="text-xs text-[#6B6F68] hover:text-[#D89218] transition-colors">
-              Apply for founding member access →
+            <a href="/sign-in"
+              className="text-xs text-[#6B6F68] hover:text-foreground transition-colors">
+              Start free
             </a>
           </div>
         </div>

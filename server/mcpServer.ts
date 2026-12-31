@@ -34,6 +34,8 @@ import {
   touchMcpGrant,
 } from "./mcpOAuthStore";
 import { getSessionCookieOptions } from "./_core/cookies";
+import { requestOrigin } from "./continuaryAuth/security";
+import { mcpConsentPolicy } from "./mcpConsentPolicy";
 
 const ACCESS_TOKEN_TTL_SECONDS = 60 * 60;
 const MCP_RATE_LIMIT = 60;
@@ -50,6 +52,12 @@ const sessions = new Map<string, McpSession>();
 const rateBuckets = new Map<string, RateBucket>();
 
 function publicBase(req?: Request): string {
+  // Isolated staging must never send its native consent form to production.
+  // This changes only URL construction, not identity or authorization checks.
+  if (req && process.env.CONTINUARY_AUTH_ISOLATED === "1") {
+    const databaseHost = new URL(process.env.DATABASE_URL || "http://missing").hostname;
+    if (["127.0.0.1", "localhost"].includes(databaseHost)) return requestOrigin(req);
+  }
   if (ENV.isProduction) return "https://app.continuary.app";
   if (req) return `${req.protocol}://${req.get("host")}`;
   return "http://localhost:3000";
@@ -297,14 +305,31 @@ export function registerMcpServer(app: express.Express) {
     const id = b64(32); await createMcpAuthorizationRequest({ id, clientId, redirectUri, state, scope, resource, codeChallenge: challenge });
     const user = await requestUser(req); res.cookie(AUTH_REQUEST_COOKIE, id, { ...getSessionCookieOptions(req), maxAge: 10 * 60 * 1000 });
     if (user) { await bindMcpAuthorizationRequest(id, user.id); return res.redirect(302, "/oauth/authorize/continue"); }
-    const callback = `${publicBase(req)}/api/oauth/callback`; const login = new URL(`${ENV.oAuthPortalUrl}/app-auth`); login.searchParams.set("appId", ENV.appId); login.searchParams.set("redirectUri", callback); login.searchParams.set("state", Buffer.from(callback).toString("base64")); login.searchParams.set("type", "signIn"); return res.redirect(302, login.toString());
+    return res.redirect(302, "/sign-in?returnTo=%2Foauth%2Fauthorize%2Fcontinue");
   });
   router.get("/oauth/authorize/continue", async (req, res) => {
     const id = (req.headers.cookie?.match(new RegExp(`${AUTH_REQUEST_COOKIE}=([^;]+)`))?.[1]) ?? ""; const request = await getMcpAuthorizationRequest(id); const user = await requestUser(req); if (!request || !user) return jsonError(res, 400, "invalid_request", "This connection request expired. Return to your assistant and try again.");
     if (request.userId === null) await bindMcpAuthorizationRequest(request.id, user.id); else if (request.userId !== user.id) return jsonError(res, 403, "access_denied", "This connection belongs to a different signed-in account.");
     const client = await getMcpClient(request.clientId); if (!client) return jsonError(res, 400, "invalid_client", "That assistant is no longer available.");
+    let registeredRedirect = false;
+    try {
+      registeredRedirect = isSafeRedirectUri(request.redirectUri)
+        && JSON.parse(client.redirectUris).some((uri: string) => redirectMatches(request.redirectUri, uri));
+    } catch { /* Invalid client metadata cannot widen the consent response policy. */ }
+    if (!registeredRedirect) return jsonError(res, 400, "invalid_request", "This authorization request is not valid.");
     const decisionToken = await issueMcpConsentDecision(request, user.id, req);
     const cspNonce = String((res.locals as { cspNonce?: string }).cspNonce ?? "");
+    const policy = res.getHeader("Content-Security-Policy");
+    if (typeof policy === "string") {
+      const origin = new URL(publicBase(req));
+      const isolatedHttp = process.env.CONTINUARY_AUTH_ISOLATED === "1" && origin.protocol === "http:"
+        && ["127.0.0.1", "localhost", "[::1]"].includes(origin.hostname);
+      try {
+        res.setHeader("Content-Security-Policy", mcpConsentPolicy(policy, request.redirectUri, isolatedHttp));
+      } catch {
+        return jsonError(res, 400, "invalid_request", "This authorization request is not valid.");
+      }
+    }
     return res.type("html").send(renderConsent(request, client.name, publicBase(req), decisionToken, cspNonce));
   });
   const decide = async (req: Request, res: Response, allowed: boolean) => {

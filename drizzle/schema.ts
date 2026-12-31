@@ -14,6 +14,8 @@ import {
   varchar,
 } from "drizzle-orm/mysql-core";
 
+export * from "./continuaryAuthSchema";
+
 // ─── Users ────────────────────────────────────────────────────────────────────
 export const users = mysqlTable("users", {
   id: int("id").autoincrement().primaryKey(),

@@ -42,6 +42,9 @@ import { revisionNineRouter } from "./routers/revisionNine";
 import { threadsRouter } from "./routers/threads";
 import { revokeSession, getMemberCount } from "./db";
 import { protectedProcedure } from "./_core/trpc";
+import { continuaryAuthService } from "./continuaryAuth/service";
+import { sdk } from "./_core/sdk";
+import { parse as parseCookies } from "cookie";
 
 export const appRouter = router({
   system: systemRouter,
@@ -68,6 +71,9 @@ export const appRouter = router({
         trialEndsAt: u.trialEndsAt ?? null,
         foundingRateLocked: u.foundingRateLocked ?? false,
         referralCode: u.referralCode ?? null,
+        billingStatus: u.billingStatus ?? null,
+        authSource: (u as typeof u & { _authSource?: "continuary" | "manus" })._authSource ?? "manus",
+        linkPending: (u as typeof u & { _authLinkPending?: boolean })._authLinkPending ?? false,
       };
     }),
     memberCount: publicProcedure.query(async () => {
@@ -76,9 +82,18 @@ export const appRouter = router({
     logout: publicProcedure.mutation(async ({ ctx }) => {
       const cookieOptions = getSessionCookieOptions(ctx.req);
       ctx.res.clearCookie(COOKIE_NAME, { ...cookieOptions, maxAge: -1 });
+      let libraryFailure: unknown;
+      try { await continuaryAuthService.logout(ctx.req, ctx.res); } catch (error) { libraryFailure = error; }
+      // Revoke an accompanying Manus cookie even when the SDK resolved the
+      // Better Auth user first; a library ID is never a Manus JWT ID.
+      const legacyCookie = parseCookies(ctx.req.headers.cookie ?? "")[COOKIE_NAME];
+      if (legacyCookie) {
+        const legacy = await sdk.verifySession(legacyCookie);
+        if (legacy) await revokeSession(legacy.jti, ctx.user?.id ?? 0, new Date(legacy.exp * 1000));
+      }
       // Server-side session revocation: add jti to the blacklist so the JWT
       // cannot be replayed even if the cookie is somehow retained.
-      if (ctx.user && ctx.sessionJti && ctx.sessionExp) {
+      if (ctx.user && ctx.sessionJti && !ctx.sessionJti.startsWith("continuary:") && ctx.sessionExp) {
         await revokeSession(
           ctx.sessionJti,
           ctx.user.id,
@@ -87,6 +102,7 @@ export const appRouter = router({
           // Non-fatal: cookie is already cleared; revocation is defence-in-depth
         });
       }
+      if (libraryFailure) throw new Error("Sign-out could not revoke the app session. Please retry.");
       return { success: true } as const;
     }),
   }),

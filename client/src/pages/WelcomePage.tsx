@@ -4,6 +4,7 @@
  */
 import { Link } from "wouter";
 import { PageMeta } from "@/components/PageMeta";
+import { useAuth } from "@/_core/hooks/useAuth";
 import WrenPlayer from "@/components/WrenPlayer";
 import AppDiscoveryGuide from "@/components/AppDiscoveryGuide";
 import {
@@ -147,6 +148,7 @@ function ThresholdCard() {
 }
 
 export default function WelcomePage() {
+  const { user } = useAuth();
   return (
     <main id="main-content" className="public-theme-surface min-h-screen bg-background text-foreground overflow-x-hidden">
       <PageMeta title="Welcome to Continuary" description="A member guide to returning without rebuilding context, finding one next step, and keeping your thread intact." path="/welcome" />
@@ -168,7 +170,8 @@ export default function WelcomePage() {
                 The place that remembers<br /><span style={{ color: "oklch(0.74 0.14 72)" }}>where you were.</span>
               </h1>
               <p className="text-base text-muted-foreground leading-relaxed mb-8 max-w-lg mx-auto lg:mx-0">Coming back does not require rebuilding context. Your thread, notes, and next step are still here when you are ready. Start with the part of your space that meets this moment.</p>
-              <Link href="/"><Button size="lg" className="gap-2 px-8 font-semibold shadow-lg text-sm" style={{ background: "oklch(0.72 0.14 72)", color: "oklch(0.12 0.03 264)" }}>Open Today <ArrowRight className="w-4 h-4" /></Button></Link>
+              <Link href={user ? "/" : "/sign-in"}><Button size="lg" className="gap-2 px-8 font-semibold shadow-lg text-sm" style={{ background: "oklch(0.72 0.14 72)", color: "oklch(0.12 0.03 264)" }}>{user ? "Open Today" : "Start free"} <ArrowRight className="w-4 h-4" /></Button></Link>
+              {!user && <div className="mt-4 space-y-2 text-sm text-muted-foreground"><p>First 100 members get 90 days of Pro, no card, and a locked founding rate.</p><p>Your founding rate stays locked for as long as you stay subscribed.</p></div>}
               <p className="mt-5 text-xs text-muted-foreground">Return here anytime you need to re-find your footing.</p>
               <a href="#app-guide" className="mt-3 inline-flex min-h-11 items-center rounded-md text-sm font-semibold text-primary underline underline-offset-4 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">Jump to the app guide</a>
             </div>
@@ -266,7 +269,7 @@ export default function WelcomePage() {
           <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-white mb-5 leading-snug">You only need the next true step.</h2>
           <p className="text-base text-white/65 leading-relaxed mb-10 max-w-lg mx-auto">Open Today to rejoin your thread, or begin a Focus Session when you are ready for a little protected space.</p>
           <div className="flex flex-col sm:flex-row justify-center gap-3">
-            <Link href="/"><Button size="lg" className="gap-2 px-8 font-semibold" style={{ background: "oklch(0.72 0.14 72)", color: "oklch(0.12 0.03 264)" }}>Open Today <ArrowRight className="w-4 h-4" /></Button></Link>
+            <Link href={user ? "/" : "/sign-in"}><Button size="lg" className="gap-2 px-8 font-semibold" style={{ background: "oklch(0.72 0.14 72)", color: "oklch(0.12 0.03 264)" }}>{user ? "Open Today" : "Start free"} <ArrowRight className="w-4 h-4" /></Button></Link>
             <Link href="/focus"><Button size="lg" variant="outline" className="gap-2 px-8 border-white/20 text-white hover:bg-white/10">Start a Focus Session <Clock className="w-4 h-4" /></Button></Link>
           </div>
           <a href="https://continuary.app" target="_blank" rel="noopener noreferrer" className="inline-block mt-7 text-xs text-white/40 hover:text-white/70 transition-colors">Read the full Continuary story on continuary.app</a>

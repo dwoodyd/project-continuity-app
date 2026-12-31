@@ -56,8 +56,8 @@ export default function BookStartHerePage() {
               See how Continuary works
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </a>
-            <a href="/apply?source=permission-to-start-start-here" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#6B6F68] underline underline-offset-4 hover:text-[#2A2D28]">
-              Apply for Continuary
+            <a href="/sign-in?source=permission-to-start-start-here" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#6B6F68] underline underline-offset-4 hover:text-[#2A2D28]">
+              Start free
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </a>
           </div>

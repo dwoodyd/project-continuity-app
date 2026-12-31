@@ -81,6 +81,7 @@ import { ReEntryFlow } from "@/components/ReEntryFlow";
 import { ThreadView } from "@/components/ThreadView";
 import { UpgradeNudge } from "@/components/UpgradeNudge";
 import { FoundingRateInvite } from "@/components/FoundingRateInvite";
+import { hasActiveFoundingTrial } from "@/lib/foundingTrialDisplay";
 import WrenPlayer from "@/components/WrenPlayer";
 import { TodayTaskList } from "@/components/TodayTaskList";
 import { TodayGreetingWren } from "@/components/TodayGreetingWren";
@@ -1269,8 +1270,7 @@ export default function Home() {
   // Beta / trial banner — dismissable per session
   const { data: billingStatus } = trpc.paypal.status.useQuery();
   const [trialBannerDismissed, setTrialBannerDismissed] = useState(() => sessionStorage.getItem("trial_banner_dismissed") === "1");
-  const showTrialBanner = !trialBannerDismissed && !!billingStatus && !billingStatus.isPro &&
-    (billingStatus.billingStatus === "trialing_no_card" || billingStatus.billingStatus === null || billingStatus.billingStatus === undefined);
+  const showTrialBanner = !trialBannerDismissed && hasActiveFoundingTrial(billingStatus);
   const [completedCheckIns, setCompletedCheckIns] = useState<Set<CheckInStep>>(new Set());
   const [wrenCelebration, setWrenCelebration] = useState<{ type: CheckInStep; message: string } | null>(null);
   const [reEntryProjectId, setReEntryProjectId] = useState<number | null>(null);
@@ -2318,14 +2318,8 @@ export default function Home() {
               style={{ background: "linear-gradient(180deg, rgba(160,120,50,0.65) 0%, rgba(160,120,50,0.1) 100%)" }}
             />
             <p className="text-sm leading-relaxed" style={{ color: "rgba(190,155,80,0.80)", letterSpacing: "0.015em", fontWeight: 400 }}>
-              {billingStatus?.isFoundingMember
-                ? <>✨ You’re in beta — full access, no card required.{" "}
-                    <a href="/pro" style={{ color: "rgba(200,165,90,0.95)", textDecoration: "underline", textUnderlineOffset: "3px", textDecorationColor: "rgba(160,120,50,0.35)", fontWeight: 500 }}>Lock in your founding rate</a> whenever you’re ready.
-                  </>
-                : <>✨ You’re in beta — full access, no card required.{" "}
-                    <a href="/pro" style={{ color: "rgba(200,165,90,0.95)", textDecoration: "underline", textUnderlineOffset: "3px", textDecorationColor: "rgba(160,120,50,0.35)", fontWeight: 500 }}>View plans</a>.
-                  </>
-              }
+              Your founding trial is active. Pro access, no card required.{" "}
+              <a href="/pro" style={{ color: "rgba(200,165,90,0.95)", textDecoration: "underline", textUnderlineOffset: "3px", textDecorationColor: "rgba(160,120,50,0.35)", fontWeight: 500 }}>View paid plans</a>. {"Your founding rate stays locked for as long as you stay subscribed."}
             </p>
           </div>
           <button

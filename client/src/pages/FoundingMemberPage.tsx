@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Shield, Star, Clock, ArrowRight, Copy, Check, Gift, Lock, MessageCircle, Rocket, BadgeCheck } from "lucide-react";
 import notify from "@/lib/notify";
+import { hasActiveFoundingTrial } from "@/lib/foundingTrialDisplay";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -67,6 +68,7 @@ export default function FoundingMemberPage() {
   if (!me.isFoundingMember) return null;
 
   const days = daysLeft(me.trialEndsAt);
+  const activeFoundingTrial = hasActiveFoundingTrial(me);
   const trialEndDate = formatDate(me.trialEndsAt);
   const referralCode = me.referralCode ?? null;
 
@@ -111,9 +113,7 @@ export default function FoundingMemberPage() {
             Your seat is confirmed.
           </h1>
           <p className="text-muted-foreground text-base leading-relaxed">
-            You're one of the first hundred. Your founding rate is locked for
-            life — it will never increase at renewal, not in five years, not
-            ever.
+            Your founding rate stays locked for as long as you stay subscribed.
           </p>
         </div>
 
@@ -124,9 +124,9 @@ export default function FoundingMemberPage() {
               <Clock className="w-4 h-4 text-primary" />
             </div>
             <div>
-              <p className="text-sm font-medium text-foreground">Free trial</p>
+              <p className="text-sm font-medium text-foreground">{activeFoundingTrial ? "Your founding trial is active" : "Founding trial status"}</p>
               <p className="text-xs text-muted-foreground">
-                Full access, no card required
+                {activeFoundingTrial ? "Pro access, no card required" : me.billingStatus === "active" ? "Your paid plan is active" : "You can continue on Free"}
               </p>
             </div>
           </div>
@@ -150,13 +150,12 @@ export default function FoundingMemberPage() {
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">
-              Trial period active — check back for exact end date.
+              Your trial end date is not available. No active trial is confirmed.
             </p>
           )}
 
           <p className="text-xs text-muted-foreground leading-relaxed">
-            When your trial ends, you'll choose a plan at your founding rate.
-            No automatic charge — we'll send a reminder before anything happens.
+            You can continue on Free or choose a paid founding plan when you are ready. There is no automatic charge when your trial ends.
           </p>
         </div>
 
@@ -169,13 +168,13 @@ export default function FoundingMemberPage() {
             {([
               {
                 icon: Gift,
-                title: "Free during beta",
+                title: "90-day founding trial",
                 desc: "90 days of full Pro access. No card required, no automatic charge.",
               },
               {
                 icon: Lock,
-                title: "Locked rate for life",
-                desc: "$4.99/mo Pro · $9.99/mo Keeper. Your price never increases at renewal — not in five years, not ever.",
+                title: "Locked founding rate",
+                desc: "$4.99/mo Pro · $9.99/mo Keeper. Your founding rate stays locked for as long as you stay subscribed.",
               },
               {
                 icon: MessageCircle,
@@ -232,7 +231,7 @@ export default function FoundingMemberPage() {
             ))}
           </div>
           <p className="text-xs text-muted-foreground">
-            Founding rates are locked permanently. No price increases, ever.
+            Your founding rate stays locked for as long as you stay subscribed.
           </p>
         </div>
 
@@ -243,8 +242,8 @@ export default function FoundingMemberPage() {
           </h2>
           <ul className="space-y-2.5">
             {[
-              "Free during beta — full access, no card required for 90 days",
-              "Founding rate locked for life — $4.99 Pro · $9.99 Keeper, never increases",
+              "Founding trial — 90 days of Pro, no card required",
+              "Your founding rate stays locked for as long as you stay subscribed.",
               "Direct line to the founder — your feedback shapes what gets built",
               "First access to Lifewoven and Operator House when they launch",
               "Founding Member badge — permanent recognition in your profile",

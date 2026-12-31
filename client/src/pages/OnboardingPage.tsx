@@ -482,7 +482,7 @@ function InviteGateScreen({ onSuccess }: { onSuccess: () => void }) {
     try {
       await validateBeta.mutateAsync({ code: betaCode.trim() });
       onSuccess();
-    } catch (e: any) { setBetaError(e?.message || "Invalid beta code."); }
+    } catch (e: any) { setBetaError(e?.message || "Invalid founding member code."); }
     finally { setBetaChecking(false); }
   };
 
@@ -500,13 +500,16 @@ function InviteGateScreen({ onSuccess }: { onSuccess: () => void }) {
         </Fade>
         <Fade visible={visible} delay={80} style={{ marginBottom: "0.75rem" }}>
           <h2 style={{ fontSize: "clamp(1.5rem, 5vw, 2.2rem)", fontWeight: 400, color: "rgba(255,255,255,0.95)", lineHeight: 1.2, letterSpacing: "-0.02em" }}>
-            You need an invite to get in.
+            Start free. An invite code is optional.
           </h2>
         </Fade>
         <Fade visible={visible} delay={160} style={{ marginBottom: "1.5rem" }}>
           <p className="text-sm" style={{ color: "rgba(255,255,255,0.45)" }}>
-            Continuary is invite-only right now. Enter your code below.
+            First 100 members get 90 days of Pro, no card, and a locked founding rate. Your founding rate stays locked for as long as you stay subscribed.
           </p>
+        </Fade>
+        <Fade visible={visible} delay={200} style={{ marginBottom: "1rem" }}>
+          <a href="/sign-in" className="inline-flex min-h-11 w-full items-center justify-center rounded-2xl bg-amber-400 px-5 text-sm font-semibold text-[#080a0f]">Start free</a>
         </Fade>
         <Fade visible={visible} delay={240} style={{ marginBottom: "1rem" }}>
           <input
@@ -526,14 +529,14 @@ function InviteGateScreen({ onSuccess }: { onSuccess: () => void }) {
         </Fade>
         <Fade visible={visible} delay={320} style={{ marginBottom: "0.75rem" }}>
           <CTAButton onClick={checkInvite} disabled={!inviteCode.trim()} loading={checking}>
-            Continue <ArrowRight className="w-4 h-4" />
+            Redeem invite code <ArrowRight className="w-4 h-4" />
           </CTAButton>
         </Fade>
         <Fade visible={visible} delay={400}>
           {!showBeta ? (
             <button onClick={() => setShowBeta(true)} className="text-xs w-full text-center"
               style={{ color: "oklch(0.80 0.17 65 / 0.5)" }}>
-              ✦ Have a beta tester code?
+              Have a founding member code?
             </button>
           ) : (
             <div className="space-y-2">
@@ -541,7 +544,7 @@ function InviteGateScreen({ onSuccess }: { onSuccess: () => void }) {
                 value={betaCode}
                 onChange={e => { setBetaCode(e.target.value.toUpperCase()); setBetaError(null); }}
                 onKeyDown={e => e.key === "Enter" && checkBeta()}
-                placeholder="BETA CODE"
+                placeholder="FOUNDING MEMBER CODE"
                 autoFocus
                 className="w-full px-5 py-4 rounded-2xl text-sm font-log tracking-widest outline-none"
                 style={{
@@ -554,7 +557,7 @@ function InviteGateScreen({ onSuccess }: { onSuccess: () => void }) {
               <button onClick={checkBeta} disabled={!betaCode.trim() || betaChecking}
                 className="w-full py-3 rounded-2xl text-sm font-semibold"
                 style={{ background: "oklch(0.80 0.17 65 / 0.12)", border: "1.5px solid oklch(0.80 0.17 65 / 0.3)", color: "oklch(0.80 0.14 72)" }}>
-                {betaChecking ? "Checking…" : "Activate beta access"}
+                {betaChecking ? "Checking…" : "Redeem founding member code"}
               </button>
             </div>
           )}
@@ -768,7 +771,7 @@ function StepName({ name, setName, workStyle, setWorkStyle, onNext, onSkipAll }:
 
           <Fade visible={visible} delay={400}>
             <CTAButton onClick={onNext} disabled={!name.trim() || !workStyle}>
-              Continue <ArrowRight className="w-4 h-4" />
+              Redeem invite code <ArrowRight className="w-4 h-4" />
             </CTAButton>
           </Fade>
         </FrostedPanel>
@@ -869,7 +872,7 @@ function StepTone({ tone, setTone, onNext, onBack, onSkipAll }: {
 
           <Fade visible={visible} delay={360}>
             <CTAButton onClick={onNext} disabled={!tone}>
-              Continue <ArrowRight className="w-4 h-4" />
+              Redeem invite code <ArrowRight className="w-4 h-4" />
             </CTAButton>
           </Fade>
         </FrostedPanel>
@@ -933,7 +936,7 @@ function StepFocus({ focusHour, setFocusHour, onNext, onBack, onSkipAll }: {
 
           <Fade visible={visible} delay={360}>
             <CTAButton onClick={onNext} disabled={!focusHour}>
-              Continue <ArrowRight className="w-4 h-4" />
+              Redeem invite code <ArrowRight className="w-4 h-4" />
             </CTAButton>
           </Fade>
         </FrostedPanel>
@@ -1167,10 +1170,10 @@ function OnboardingPageInner({ onDone }: { onDone?: () => void } = {}) {
   const generateStartHere = trpc.intelligence.generateOnboardingStartHere.useMutation();
   const submitMorning = trpc.checkIns.submitMorning.useMutation();
 
-  // Skip invite gate if user already has access
+  // Public membership is not an invite gate; preserve optional code redemption separately.
   useEffect(() => {
     if (!user) return;
-    const hasAccess = !!(user.hasRedeemedInvite || user.role === "admin" || user.isPro);
+    const hasAccess = isAuthenticated;
     if (hasAccess && step === -1) setStep(0);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);

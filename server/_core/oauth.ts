@@ -4,6 +4,7 @@ import * as db from "../db";
 import { getSessionCookieOptions } from "./cookies";
 import { sdk } from "./sdk";
 import { notifyOwner } from "./notification";
+import { consumeManusFlow, finishManusProof } from "../continuaryAuth/manus";
 
 function getQueryParam(req: Request, key: string): string | undefined {
   const value = req.query[key];
@@ -21,7 +22,8 @@ export function registerOAuthRoutes(app: Express) {
     }
 
     try {
-      const tokenResponse = await sdk.exchangeCodeForToken(code, state);
+      const flow = consumeManusFlow(req, res, state);
+      const tokenResponse = await sdk.exchangeCodeForToken(code, flow.exchangeState);
       const userInfo = await sdk.getUserInfo(tokenResponse.accessToken);
 
       if (!userInfo.openId) {
@@ -36,7 +38,9 @@ export function registerOAuthRoutes(app: Express) {
       await db.upsertUser({
         openId: userInfo.openId,
         name: userInfo.name || null,
-        email: userInfo.email ?? null,
+        // Fresh linking proof must not replace the canonical saved email (or
+        // turn a deliberate no-email member into a provider-email account).
+        email: flow.fresh && existingUser ? existingUser.email : userInfo.email ?? null,
         loginMethod: userInfo.loginMethod ?? userInfo.platform ?? null,
         lastSignedIn: new Date(),
       });
@@ -66,6 +70,12 @@ export function registerOAuthRoutes(app: Express) {
       const cookieOptions = getSessionCookieOptions(req);
       res.cookie(COOKIE_NAME, sessionToken, { ...cookieOptions, maxAge: ONE_YEAR_MS });
 
+      if (flow.fresh) {
+        const original = await db.getUserByOpenId(userInfo.openId);
+        if (!original) throw new Error("MANUS_ORIGINAL_MISSING");
+        finishManusProof(req, res, original.id);
+      }
+
       // An MCP authorization request has already been validated and stored
       // server-side. Return only to this fixed first-party route after the
       // normal Manus sign-in completes; never accept arbitrary return URLs.
@@ -73,11 +83,10 @@ export function registerOAuthRoutes(app: Express) {
         res.redirect(302, "/oauth/authorize/continue");
         return;
       }
-      res.redirect(302, "/");
+      res.redirect(302, flow.returnTo);
     } catch (error: any) {
-      const detail = error?.response?.data ?? error?.message ?? String(error);
-      const detailStr = JSON.stringify(detail);
-      console.error("[OAuth] Callback failed", detailStr.slice(0, 2000));
+      // Never log provider request bodies, email addresses, tokens or SQL.
+      console.error("[OAuth] Callback failed");
       // Redirect to a user-friendly error page instead of showing raw JSON
       res.redirect(302, `/?auth_error=${encodeURIComponent("Sign-in failed. Please try again.")}`);
     }

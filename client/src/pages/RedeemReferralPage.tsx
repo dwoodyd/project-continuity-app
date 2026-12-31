@@ -115,7 +115,7 @@ export default function RedeemReferralPage() {
             You're in.
           </h1>
           <p className="text-base leading-relaxed" style={{ color: "oklch(0.75 0.01 240)" }}>
-            Your founding member trial has started — {bonusDays} bonus days included. Your rate is locked for life.
+            Your founding member trial has started — {bonusDays} bonus days included. Your founding rate stays locked for as long as you stay subscribed.
           </p>
           <p className="text-sm" style={{ color: muted }}>
             Taking you to your founding member page…
@@ -138,7 +138,7 @@ export default function RedeemReferralPage() {
             style={{ color: `${accent}b3` }}
           >
             <ArrowLeft className="w-4 h-4" />
-            Back to apply
+            Back to Start free
           </a>
         </Link>
 
@@ -157,7 +157,7 @@ export default function RedeemReferralPage() {
             Enter your referral code.
           </h1>
           <p className="text-base leading-relaxed" style={{ color: "oklch(0.75 0.01 240)" }}>
-            A founding member shared their code with you. Enter it below to skip the queue and join the founding cohort — your rate will be locked for life.
+            A founding member shared their code with you. Redeem it below for the referral benefits. A code is optional for Free access. Your founding rate stays locked for as long as you stay subscribed.
           </p>
         </div>
 
@@ -219,12 +219,12 @@ export default function RedeemReferralPage() {
         <div className="pt-2 text-center">
           <p className="text-sm" style={{ color: muted }}>
             Don't have a referral code?{" "}
-            <Link href="/apply">
+            <Link href="/sign-in">
               <a
                 className="underline underline-offset-4 transition-colors"
                 style={{ color: `${accent}cc` }}
               >
-                Apply for the founding cohort
+                Start free
               </a>
             </Link>
           </p>

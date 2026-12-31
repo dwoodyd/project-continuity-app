@@ -52,10 +52,10 @@ export function buildTrialReminderEmail(opts: {
                 Hi ${recipientName},
               </p>
               <p style="margin:0 0 16px;font-size:15px;line-height:1.8;color:rgba(240,237,230,0.75);font-family:'Arial',sans-serif;">
-                Your 90-day founding trial ends on <strong style="color:#f0ede6;">${trialEndDate}</strong>. After that, Continuary will ask you to choose a plan — and your founding rate is still locked, exactly where you left it.
+                Your 90-day founding trial ends on <strong style="color:#f0ede6;">${trialEndDate}</strong>. After that, you can continue on Free or choose a paid plan. Your saved work remains available.
               </p>
               <p style="margin:0;font-size:15px;line-height:1.8;color:rgba(240,237,230,0.75);font-family:'Arial',sans-serif;">
-                No automatic charge happens on that date. We'll ask. You choose. If you're not ready, we'll give you a grace window. But if you know you want to keep going, locking in now takes 60 seconds.
+                There is no automatic charge when your trial ends. A paid subscription starts only when you choose a plan and approve PayPal checkout. Your founding rate stays locked for as long as you stay subscribed.
               </p>
             </td>
           </tr>
@@ -82,7 +82,7 @@ export function buildTrialReminderEmail(opts: {
                 </tr>
               </table>
               <p style="margin:12px 0 0;font-size:12px;color:rgba(240,237,230,0.35);font-family:'Arial',sans-serif;">
-                These rates are locked permanently. They will never increase at renewal, not in five years, not ever.
+                Your founding rate stays locked for as long as you stay subscribed.
               </p>
             </td>
           </tr>
@@ -91,10 +91,10 @@ export function buildTrialReminderEmail(opts: {
             <td style="padding:36px 0 24px;text-align:center;">
               <a href="${proUrl}"
                  style="display:inline-block;background:#f5a623;color:#080a0f;text-decoration:none;font-family:'Arial',sans-serif;font-size:16px;font-weight:700;padding:18px 40px;border-radius:100px;letter-spacing:0.02em;">
-                Choose my plan →
+                View paid plans →
               </a>
               <p style="margin:16px 0 0;font-size:13px;color:rgba(240,237,230,0.4);font-family:'Arial',sans-serif;">
-                Not ready yet? No problem — we'll send one more note before your trial ends.
+                You can continue on Free. Your saved work is retained until you explicitly delete it or your account.
               </p>
             </td>
           </tr>

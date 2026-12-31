@@ -62,7 +62,7 @@ export const TOUR_COPY = {
     title: "Start with what is here.",
     body: [
       "Your space is ready. Open Today, name one thing, and let the thread begin. You can return to this tour whenever you want.",
-      "Founding monthly rates are Pro $4.99 and Keeper $9.99. Pricing and the app guide are here when you need them; neither is a step you must take now.",
+      "First 100 members get 90 days of Pro, no card, and a locked founding rate. Your founding rate stays locked for as long as you stay subscribed.",
     ],
   },
 } as const;

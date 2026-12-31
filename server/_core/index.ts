@@ -10,6 +10,7 @@ import rateLimit from "express-rate-limit";
 import { Redis as UpstashRedis } from "@upstash/redis";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { registerOAuthRoutes } from "./oauth";
+import { registerContinuaryAuthRoutes } from "../continuaryAuth/routes";
 import { registerStorageProxy } from "./storageProxy";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
@@ -354,6 +355,7 @@ async function startServer() {
   // OAuth callback under /api/oauth/callback
   app.use("/api/oauth", oauthLimiter);
   registerStorageProxy(app);
+  registerContinuaryAuthRoutes(app);
   registerOAuthRoutes(app);
   // Dedicated OAuth 2.1 authorization and bearer-only MCP resource surface.
   // This is intentionally outside tRPC and exposes Resume Point tools only.
