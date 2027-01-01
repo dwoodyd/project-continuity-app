@@ -344,7 +344,7 @@ export default function InviteGatePage() {
               })}
               {gi < NUM_GROUPS - 1 && (
                 <span style={{ color: "rgba(255,255,255,0.2)", fontSize: "1.2rem", margin: "0 0.1rem", userSelect: "none" as const }}>
-                  &mdash;
+                  &ndash;
                 </span>
               )}
             </div>

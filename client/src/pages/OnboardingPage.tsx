@@ -572,7 +572,7 @@ const INTRO_LINES = [
   "hey there.",
   "you just did something most people skip.",
   "you decided to actually track what matters.",
-  "from here — it's noticing, building, repeating.",
+  "from here, it's noticing, building, repeating.",
   "let's set this up for the way you actually work.",
 ];
 
@@ -804,7 +804,7 @@ function StepToneInterstitial({ name, onNext, onSkipAll }: { name: string; onNex
         </Fade>
         <Fade visible={visible} delay={280} style={{ marginBottom: "2rem" }}>
           <p className="text-sm leading-relaxed" style={{ color: "rgba(255,255,255,0.55)" }}>
-            One more thing — how do you want me to talk to you? Some people want gentle nudges. Others want me to be direct. You pick.
+            One more thing: how do you want me to talk to you? Some people want gentle nudges. Others want me to be direct. You pick.
           </p>
         </Fade>
         <Fade visible={visible} delay={440}>
@@ -1067,13 +1067,13 @@ function StepFocusSessions({ onNext, onSkipAll }: { onNext: () => void; onSkipAl
         </Fade>
         <Fade visible={visible} delay={100} style={{ marginBottom: "0.75rem" }}>
           <h2 style={{ fontSize: "clamp(1.6rem, 5.5vw, 2.4rem)", fontWeight: 300, color: "rgba(255,255,255,0.95)", lineHeight: 1.25, letterSpacing: "-0.02em" }}>
-            Focus Sessions — where you work{" "}
+            Focus Sessions: where you work{" "}
             <span style={{ color: "oklch(0.74 0.14 72)", fontWeight: 600 }}>with Wren</span>.
           </h2>
         </Fade>
         <Fade visible={visible} delay={240} style={{ marginBottom: "1.75rem" }}>
           <p className="text-sm leading-relaxed" style={{ color: "rgba(255,255,255,0.55)" }}>
-            Set your intention. Choose 10, 30, 60, or 90 minutes. Wren stays present the whole time —
+            Set your intention. Choose 10, 30, 60, or 90 minutes. Wren stays present the whole time,
             weaving quietly, checking in at the halfway point, and helping you close out with a next step.
             Your first session is always free.
           </p>

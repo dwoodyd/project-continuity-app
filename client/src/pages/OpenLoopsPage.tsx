@@ -66,7 +66,7 @@ export default function OpenLoopsPage() {
 
   return (
     <div className="flex flex-col min-h-[calc(100vh-4rem)] max-w-lg mx-auto px-4 py-8 gap-6">
-      <PageMeta title="Open Loops — Continuary" description="Track and close recurring thoughts." />
+      <PageMeta title="Open Loops: Continuary" description="Track and close recurring thoughts." />
 
       {/* Header */}
       <div className="flex items-center justify-between">

@@ -10,7 +10,7 @@ import { createLibrary, requestHeaders, type AuthDatabase } from "./library";
 import { APP_SCOPE, authCookieOptions, authSecret, CHALLENGE_COOKIE, cookies, keyedHash, MANUS_PROOF_COOKIE, nonce, originalManusProof, requestOrigin, safeReturnTo } from "./security";
 
 export type AuthReply = { status: "sent" | "signed_in" | "link_required" | "blocked"; message?: string; returnTo?: string; retryAfter?: number };
-const blocked = (retryAfter?: number): AuthReply => ({ status: "blocked", message: "Please try again or continue with Manus.", ...(retryAfter ? { retryAfter } : {}) });
+const blocked = (retryAfter?: number): AuthReply => ({ status: "blocked", message: "Please try again.", ...(retryAfter ? { retryAfter } : {}) });
 const linkRequired = (returnTo?: string): AuthReply => ({ status: "link_required", message: "Continue with Manus to reopen your original account and link this email.", returnTo });
 const sendSchema = z.object({ email: z.string().trim().toLowerCase().max(320).email(), intent: z.enum(["sign-in", "link"]), alreadyMember: z.boolean().optional(), returnTo: z.string().max(2048).optional() }).strict().refine(v => v.intent !== "sign-in" || typeof v.alreadyMember === "boolean");
 const verifySchema = z.object({ email: z.string().trim().toLowerCase().max(320).email(), code: z.string().regex(/^\d{6}$/) }).strict();

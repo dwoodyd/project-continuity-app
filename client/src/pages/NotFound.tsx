@@ -8,7 +8,7 @@ export default function NotFound() {
       <div className="max-w-md w-full text-center space-y-6">
         {/* Subtle label */}
         <p className="text-xs uppercase tracking-widest text-muted-foreground font-medium">
-          404 — Page not found
+          404: Page not found
         </p>
 
         {/* Headline */}

@@ -210,7 +210,7 @@ function AddItemModal({
                 <Textarea
                   value={content}
                   onChange={(e) => setContent(e.target.value)}
-                  placeholder="Paste your content here — notes, exports, transcripts, links..."
+                  placeholder="Paste your content here: notes, exports, transcripts, links..."
                   className="min-h-[160px] resize-none text-sm"
                   autoFocus={!initialContent}
                 />
@@ -313,7 +313,7 @@ const SourceItemCard = React.memo(function SourceItemCard({
               <span className="text-xs text-muted-foreground">{item.sourceType}</span>
             </div>
             <p className="text-sm font-medium text-foreground truncate">
-              {item.title ?? `Untitled — ${format(new Date(item.createdAt), "MMM d")}`}
+              {item.title ?? `Untitled: ${format(new Date(item.createdAt), "MMM d")}`}
             </p>
             {item.summary && (
               <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{item.summary}</p>
@@ -455,7 +455,7 @@ export default function VaultPage() {
   const { data: duplicateData } = trpc.vault.detectDuplicates.useQuery();
 
   const aiProcess = trpc.vault.aiProcess.useMutation({
-    onSuccess: () => { notify.saved("AI processed — tags and summary added."); refetch(); },
+    onSuccess: () => { notify.saved("AI processed: tags and summary added."); refetch(); },
     onError: () => notify.error("AI processing failed."),
   });
   const handleAiProcess = (id: number) => {
@@ -602,7 +602,7 @@ export default function VaultPage() {
             <line x1="8" y1="10" x2="12.5" y2="12" /><line x1="8" y1="10" x2="3.5" y2="12" />
           </svg>
           <p className="flex-1 text-foreground">
-            <strong>Your vault is connected.</strong> You have {totalItems} items — see how they relate.
+            <strong>Your vault is connected.</strong> You have {totalItems} items. See how they relate.
           </p>
           <button
             className="text-xs text-primary font-medium hover:underline shrink-0"
@@ -727,7 +727,7 @@ export default function VaultPage() {
               <div key={group.candidate} className="flex items-center gap-2 text-xs text-foreground/80">
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
                 <span className="font-medium">{group.candidate}</span>
-                <span className="text-muted-foreground">— {group.itemIds.length} items</span>
+                <span className="text-muted-foreground">: {group.itemIds.length} items</span>
               </div>
             ))}
           </div>
@@ -756,7 +756,7 @@ export default function VaultPage() {
                 <WrenPlayer clip="hoversJournal" size="full" loop autoPlay />
               </div>
               <p className="text-base font-semibold text-white mb-1">Your Vault is empty.</p>
-              <p className="text-sm mb-5" style={{color: 'rgba(255,255,255,0.5)'}}>Drop your first insight — notes, transcripts, or files.</p>
+              <p className="text-sm mb-5" style={{color: 'rgba(255,255,255,0.5)'}}>Drop your first insight: notes, transcripts, or files.</p>
               <Button size="sm" onClick={() => setAddOpen(true)} className="bg-amber-400 hover:bg-amber-300 text-amber-950 font-semibold shadow-lg shadow-black/20 border-0 gap-1.5">
                 <Plus className="w-3.5 h-3.5" />
                 Add first source
@@ -805,7 +805,7 @@ export default function VaultPage() {
             </DialogHeader>
             <div className="space-y-4 py-2">
               <p className="text-sm text-muted-foreground leading-relaxed">
-                Archive all inbox items older than 30 days. They won’t be deleted — you can still find them in the Archived view.
+                Archive all inbox items older than 30 days. They won’t be deleted. You can still find them in the Archived view.
               </p>
               <p className="text-sm text-foreground font-medium">
                 {inboxCount} item{inboxCount !== 1 ? "s" : ""} currently in inbox.
@@ -843,7 +843,7 @@ export default function VaultPage() {
               <div className="space-y-4 pt-2">
                 <SheetHeader>
                   <SheetTitle className="text-left leading-snug">
-                    {item.title ?? `Untitled — ${format(new Date(item.createdAt), "MMM d")}`}
+                    {item.title ?? `Untitled: ${format(new Date(item.createdAt), "MMM d")}`}
                   </SheetTitle>
                 </SheetHeader>
                 <div className="flex flex-wrap gap-1.5">

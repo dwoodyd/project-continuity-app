@@ -40,7 +40,7 @@ const COPY: Record<
   divergence: {
     icon: <AlertTriangle className="w-5 h-5 text-amber-400" />,
     headline: "Are you still on task?",
-    body: "It looks like you may have drifted. That's okay — just checking in.",
+    body: "It looks like you may have drifted. That's okay. Just checking in.",
   },
 };
 

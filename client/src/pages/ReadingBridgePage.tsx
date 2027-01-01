@@ -123,7 +123,7 @@ export default function ReadingBridgePage() {
           <p className="text-sm text-muted-foreground mt-0.5">
             Tell Wren where you are in{" "}
             <span className="italic text-foreground/70">Permission to Start</span>.
-            She'll reference it when it's relevant — not constantly.
+            She'll reference it when it's relevant, not constantly.
           </p>
         </div>
       </div>
@@ -189,7 +189,7 @@ export default function ReadingBridgePage() {
         disabled={setChapter.isPending || pending === "__dismiss__"}
         className="w-full text-center text-sm text-muted-foreground/50 hover:text-muted-foreground transition-colors py-2"
       >
-        Not reading it — hide this
+        Not reading it. Hide this
       </button>
 
       <p className="text-center text-xs text-muted-foreground/30 mt-3">

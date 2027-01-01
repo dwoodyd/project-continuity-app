@@ -75,7 +75,7 @@ export default function ThreadLockModal({ open, onClose }: ThreadLockModalProps)
         handleClose();
       }, 1200);
     },
-    onError: () => notify.error("Couldn't lock the thread — try again."),
+    onError: () => notify.error("Couldn't lock the thread. Try again."),
   });
 
   function handleClose() {
@@ -216,7 +216,7 @@ export default function ThreadLockModal({ open, onClose }: ThreadLockModalProps)
               style={{ background: "oklch(0.13 0.04 72 / 0.3)", border: "1px solid oklch(0.35 0.10 72 / 0.3)", color: "oklch(0.72 0.12 72)" }}
             >
               <CalendarClock className="w-3.5 h-3.5 flex-shrink-0" />
-              <span>Coming up: <strong>{nextEvent}</strong> — will be attached</span>
+              <span>Coming up: <strong>{nextEvent}</strong>, will be attached</span>
             </div>
           )}
 

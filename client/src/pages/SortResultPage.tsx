@@ -212,7 +212,7 @@ export default function SortResultPage() {
           <div className="flex items-center gap-2 mb-3">
             <Heart className="w-4 h-4" style={{ color: "oklch(0.74 0.14 72)" }} />
             <span className="text-sm font-semibold" style={{ color: "oklch(0.74 0.14 72)" }}>
-              Feelings — acknowledged, not stored
+              Feelings: acknowledged, not stored
             </span>
           </div>
           <ul className="flex flex-col gap-2">
@@ -344,7 +344,7 @@ export default function SortResultPage() {
       {sortDone && atoms.length === 0 && !sortError && feelingAtoms.length === 0 && (
         <div className="flex flex-col items-center gap-4 py-8 text-center">
           <CheckCircle2 className="w-10 h-10" style={{ color: "oklch(0.68 0.17 155)" }} />
-          <p className="text-sm text-muted-foreground">Nothing to sort — capture was empty or unclear.</p>
+          <p className="text-sm text-muted-foreground">Nothing to sort: capture was empty or unclear.</p>
           <Button onClick={() => navigate("/capture")} variant="outline">
             Try again
           </Button>

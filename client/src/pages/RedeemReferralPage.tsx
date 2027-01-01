@@ -115,7 +115,7 @@ export default function RedeemReferralPage() {
             You're in.
           </h1>
           <p className="text-base leading-relaxed" style={{ color: "oklch(0.75 0.01 240)" }}>
-            Your founding member trial has started — {bonusDays} bonus days included. Your founding rate stays locked for as long as you stay subscribed.
+            Your founding member trial has started: {bonusDays} bonus days included. Your founding rate stays locked for as long as you stay subscribed.
           </p>
           <p className="text-sm" style={{ color: muted }}>
             Taking you to your founding member page…
@@ -210,7 +210,7 @@ export default function RedeemReferralPage() {
 
           {!user && (
             <p className="text-xs text-center" style={{ color: muted }}>
-              You'll be asked to sign in — your code will be applied automatically.
+              You'll be asked to sign in. Your code will be applied automatically.
             </p>
           )}
         </form>

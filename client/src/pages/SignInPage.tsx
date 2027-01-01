@@ -6,7 +6,7 @@ import {
 } from "@/auth/api";
 import {
   AUTH_RATE_COPY, AUTH_SUPPORT_COPY, OTP_HELP_COPY, clearSuccessfulAuthReturnTo,
-  emailSendInput, isInstagramBrowser, normalizeAuthEmail, resolveAuthReturnTo,
+  emailSendInput, normalizeAuthEmail, resolveAuthReturnTo,
   safeInternalReturnTo, secondsUntilResend,
 } from "@/auth/signInModel";
 
@@ -21,7 +21,6 @@ export default function SignInPage() {
   const [configLoading, setConfigLoading] = useState(true);
   const [configAttempt, setConfigAttempt] = useState(0);
   const [alreadyMember, setAlreadyMember] = useState<boolean | null>(null);
-  const [linkedEmailPath, setLinkedEmailPath] = useState(false);
   const [email, setEmail] = useState("");
   const [sentEmail, setSentEmail] = useState("");
   const [code, setCode] = useState("");
@@ -36,14 +35,14 @@ export default function SignInPage() {
   const codeRef = useRef<HTMLInputElement>(null);
   const hasManusProof = config?.hasManusProof === true;
   const emailVerifiedPending = config?.emailVerifiedPending === true;
-  const linking = hasManusProof && (linkRequested || config?.linkPending === true || emailVerifiedPending || config?.linkReady === true);
-  const needsFreshManusProof = (linkRequested || config?.linkPending === true) && !hasManusProof;
+  const linking = hasManusProof && (linkRequested || linkRequired || config?.linkPending === true || emailVerifiedPending || config?.linkReady === true);
+  const confirmationRequired = linkRequested || linkRequired || config?.linkPending === true;
+  const needsFreshManusProof = confirmationRequired && !hasManusProof;
   const emailAvailable = config?.emailEnabled === true;
-  const canUseEmail = emailAvailable && !linkRequired && !needsFreshManusProof && (linking || alreadyMember === false || (alreadyMember === true && linkedEmailPath));
+  const canUseEmail = emailAvailable && !linkRequired && !needsFreshManusProof && (linking || alreadyMember !== null);
+  const showManus = confirmationRequired || linking || (!!config?.canManageEmail && !emailAvailable);
   const resendSeconds = secondsUntilResend(resendAt, now);
-  const manusUrl = emailAvailable && (alreadyMember === true || linking || linkRequested || linkRequired || config?.linkPending)
-    ? getManusLinkUrl(returnTo) : getManusLoginUrl(returnTo);
-  const instagramBrowser = isInstagramBrowser(navigator.userAgent);
+  const manusUrl = emailAvailable ? getManusLinkUrl(returnTo) : getManusLoginUrl(returnTo);
 
   function enterApp(destination?: string) {
     clearSuccessfulAuthReturnTo();
@@ -61,11 +60,11 @@ export default function SignInPage() {
       // A canonical session is not sufficient to bypass a requested/pending link.
       if (next.hasManusProof && (next.emailVerifiedPending || next.linkReady)) {
         setStep("complete");
-        setMessage("Your email is verified. Complete the link to your original Manus account.");
+        setMessage("Your email is verified. Complete the link to your original account.");
       }
       if (next.authenticated && !next.linkPending && !linkRequested && !next.canManageEmail) enterApp();
     }).catch(problem => {
-      if (active) setError(problem instanceof Error ? problem.message : "Email sign-in is unavailable. Continue with Manus.");
+      if (active) setError(problem instanceof Error ? problem.message : "Email sign-in is unavailable. Please try again.");
     }).finally(() => { if (active) setConfigLoading(false); });
     return () => { active = false; };
   }, [configAttempt]);
@@ -83,7 +82,7 @@ export default function SignInPage() {
     setNow(Date.now());
   }
   function showFailure(problem: unknown) {
-    setError(problem instanceof Error ? problem.message : "We could not complete that request. Try again or continue with Manus.");
+    setError(problem instanceof Error ? problem.message : "We could not complete that request. Please try again.");
     if (problem instanceof AuthRequestError && problem.retryAfter) startCooldown(problem.retryAfter);
   }
   function handleReply(reply: AuthReply, operation: "send" | "verify" | "complete") {
@@ -92,11 +91,11 @@ export default function SignInPage() {
       setLinkRequired(true);
       setCode("");
       setError("");
-      setMessage("Continue with Manus to prove and link your existing account. Your existing work, founding rate, and membership stay with that account. No new account or founding seat has been created.");
+      setMessage("Your existing work, founding rate, and membership stay with your original account. No new account or founding seat has been created.");
       return;
     }
     if (reply.status === "blocked") {
-      setError(reply.message || "We could not complete that request. Continue with Manus for your existing account, or try again later.");
+      setError(reply.message || "We could not complete that request. Please try again.");
       return;
     }
     if (reply.status === "signed_in") {
@@ -115,7 +114,7 @@ export default function SignInPage() {
       setCode("");
       setStep("complete");
       setMessage("Email ownership verified. Complete the link to your original account.");
-    } else setError("We could not complete that request. Try again or continue with Manus.");
+    } else setError("We could not complete that request. Please try again.");
   }
   async function perform(operation: "send" | "verify" | "complete") {
     if (busyRef.current || !canUseEmail) return;
@@ -140,12 +139,18 @@ export default function SignInPage() {
   }
   function chooseMember(value: boolean) {
     setAlreadyMember(value);
-    setLinkedEmailPath(false);
     setLinkRequired(false);
     setMessage("");
     setError("");
     setStep("email");
     setCode("");
+  }
+  function confirmOriginalAccount() {
+    if (busyRef.current || alreadyMember !== true) return;
+    setLinkRequired(true);
+    setCode("");
+    setMessage("");
+    setError("");
   }
 
   async function useManusOnly() {
@@ -173,46 +178,44 @@ export default function SignInPage() {
           <span className="text-3xl font-semibold tracking-wide" style={{ fontFamily: "'Cormorant Garamond', Georgia, serif" }}>Continuary</span>
         </a>
         <section className="rounded-2xl border border-[#273A5B] bg-[#0D1730] p-5 shadow-lg sm:p-7" aria-labelledby="sign-in-title">
-          <h1 id="sign-in-title" className="text-center text-2xl font-semibold" style={{ fontFamily: "'Cormorant Garamond', Georgia, serif" }}>{linking || linkRequested ? "Link your existing account" : "Keep your thread"}</h1>
+          <h1 id="sign-in-title" className="text-center text-2xl font-semibold" style={{ fontFamily: "'Cormorant Garamond', Georgia, serif" }}>{confirmationRequired || linking ? "Link your existing account" : "Keep your thread"}</h1>
           <p className="mt-3 text-center text-sm leading-relaxed text-[#B8C2D3]">{AUTH_SUPPORT_COPY}</p>
           {configLoading && <p role="status" className="mt-5 text-sm text-[#B8C2D3]">Checking sign-in options…</p>}
-          {!configLoading && !emailAvailable && <p className="mt-5 text-sm leading-relaxed text-[#B8C2D3]">Email codes are unavailable right now. Continue with Manus to sign in.</p>}
+          {!configLoading && config && !emailAvailable && <p className="mt-5 text-sm leading-relaxed text-[#B8C2D3]">Email codes are unavailable right now. Existing members can confirm their original account to sign in.</p>}
           {!configLoading && emailAvailable && linking && <p className="mt-5 text-sm leading-relaxed text-[#B8C2D3]">{emailVerifiedPending
             ? "You have proved your original Manus account and verified your email. Complete the link. Your saved work and membership stay on your existing account."
             : "You have proved your original Manus account. Verify your email to link it. Your saved work and membership stay on your existing account."}</p>}
           {!configLoading && emailAvailable && needsFreshManusProof && <p className="mt-5 text-sm leading-relaxed text-[#B8C2D3]">{emailVerifiedPending
             ? "First, continue with Manus to prove your original account. Your email is already verified; then you can complete the link. Being signed in alone cannot authorize a link."
             : "First, continue with Manus to prove your original account. Then verify your email to link it. Being signed in alone cannot authorize a link."}</p>}
-          {!configLoading && emailAvailable && !linking && !needsFreshManusProof && (
-            <fieldset className="mt-6" disabled={busy}>
-              <legend className="mb-3 text-sm font-semibold">Already a member?</legend>
-              <div className="grid grid-cols-2 gap-2">
-                <button type="button" className={secondary} aria-pressed={alreadyMember === true} onClick={() => chooseMember(true)} style={alreadyMember === true ? { borderColor: "#EFA201", background: "#19233B" } : undefined}>Yes</button>
-                <button type="button" className={secondary} aria-pressed={alreadyMember === false} onClick={() => chooseMember(false)} style={alreadyMember === false ? { borderColor: "#EFA201", background: "#19233B" } : undefined}>No</button>
-              </div>
-              {alreadyMember === null && <p className="mt-3 text-xs leading-relaxed text-[#B8C2D3]">Choose Yes or No before we send any code or create an account.</p>}
-              {alreadyMember === true && <div className="mt-4 space-y-3">
-                <p className="text-sm leading-relaxed text-[#B8C2D3]">Use Manus to reopen and link your original account. An email code can sign you in after your email is linked.</p>
-                <button type="button" className={secondary} onClick={() => setLinkedEmailPath(true)} aria-expanded={linkedEmailPath}>Already linked? Sign in by email</button>
-              </div>}
-            </fieldset>
-          )}
-          {canUseEmail && (
+          {!linkRequired && !needsFreshManusProof && (
             <form onSubmit={submit} className="mt-5 space-y-4" aria-label={linking ? "Link email to existing account" : "Email sign-in"}>
               {step === "email" && <div>
                 <label htmlFor="sign-in-email" className="mb-2 block text-sm font-medium">Email address</label>
                 <input id="sign-in-email" className={input} type="email" autoComplete="email" inputMode="email" required value={email} disabled={busy} onChange={event => setEmail(event.target.value)} />
               </div>}
+              {step === "email" && !linking && <fieldset disabled={busy}>
+                <legend className="mb-3 text-sm font-semibold">Already a member?</legend>
+                <div className="grid grid-cols-2 gap-2">
+                  <button type="button" className={secondary} aria-pressed={alreadyMember === true} onClick={() => chooseMember(true)} style={alreadyMember === true ? { borderColor: "#EFA201", background: "#19233B" } : undefined}>Yes</button>
+                  <button type="button" className={secondary} aria-pressed={alreadyMember === false} onClick={() => chooseMember(false)} style={alreadyMember === false ? { borderColor: "#EFA201", background: "#19233B" } : undefined}>No</button>
+                </div>
+                {alreadyMember === null && <p className="mt-3 text-xs leading-relaxed text-[#B8C2D3]">Choose Yes or No before we send any code or create an account.</p>}
+                {alreadyMember === true && <div className="mt-4 space-y-3">
+                  <p className="text-sm leading-relaxed text-[#B8C2D3]">Use your linked email, or confirm your original account if you have not linked one.</p>
+                  <button type="button" className={secondary} onClick={confirmOriginalAccount}>Confirm original account</button>
+                </div>}
+              </fieldset>}
               {step === "code" && <div>
                 <label htmlFor="sign-in-code" className="mb-2 block text-sm font-medium">Six-digit email code</label>
                 <input ref={codeRef} id="sign-in-code" className={`${input} text-center tracking-[0.4em]`} type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={code} disabled={busy} onChange={event => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} aria-describedby="code-help" />
               </div>}
               {step !== "complete" && <p id="code-help" className="text-xs leading-relaxed text-[#B8C2D3]">{OTP_HELP_COPY}</p>}
-              <button type="submit" className={`${control} bg-[#EFA201] text-[#080F26] hover:opacity-90`} disabled={busy || (step === "email" && resendSeconds > 0)}>
+              <button type="submit" className={`${control} bg-[#EFA201] text-[#080F26] hover:opacity-90`} disabled={busy || configLoading || !canUseEmail || (step === "email" && resendSeconds > 0)}>
                 {busy ? "Please wait…" : step === "code" ? "Verify code" : step === "complete" ? "Complete email link" : linking ? "Send linking code" : alreadyMember ? "Send sign-in code" : "Start free"}
               </button>
               {step === "code" && <div className="space-y-2">
-                <button type="button" className={secondary} disabled={busy || resendSeconds > 0} onClick={() => void perform("send")}>{resendSeconds > 0 ? `Resend in ${resendSeconds}s` : "Resend code"}</button>
+                <button type="button" className={secondary} disabled={busy || !canUseEmail || resendSeconds > 0} onClick={() => void perform("send")}>{resendSeconds > 0 ? `Resend in ${resendSeconds}s` : "Resend code"}</button>
                 <button type="button" className={secondary} disabled={busy} onClick={() => { setStep("email"); setCode(""); setMessage(""); setError(""); }}>Use a different email</button>
               </div>}
             </form>
@@ -221,14 +224,14 @@ export default function SignInPage() {
           {error && <p role="alert" className="mt-4 text-sm leading-relaxed text-[#FFD2AE]">{error}</p>}
           {error && resendSeconds > 0 && <p role="status" className="mt-2 text-xs text-[#B8C2D3]">Try another email code request in {resendSeconds}s.</p>}
           {!configLoading && !config && <button type="button" className={`${secondary} mt-3`} onClick={() => setConfigAttempt(value => value + 1)}>Retry sign-in options</button>}
-          <a href={manusUrl} className={`${secondary} mt-5 flex items-center justify-center text-center`}>Continue with Manus</a>
+          {showManus && <div className="mt-5 space-y-3">
+            <p className="text-sm font-semibold">Confirm your account once. Nothing is lost.</p>
+            <a href={manusUrl} className={`${secondary} flex items-center justify-center text-center`}>Continue with Manus</a>
+          </div>}
           {config?.canManageEmail && <div className="mt-4 space-y-2 border-t border-[#273A5B] pt-4">
             <p className="text-xs leading-relaxed text-[#B8C2D3]">Owner control: turn off email sign-in without changing existing accounts or sessions.</p>
             <button type="button" className={secondary} disabled={busy || !emailAvailable} onClick={() => void useManusOnly()}>Use Manus only</button>
             {config.authenticated && !config.linkPending && !linkRequested && <button type="button" className={secondary} onClick={() => enterApp()}>Continue to Continuary</button>}
-          </div>}
-          {config?.googleEnabled && <div className="mt-3">
-            {instagramBrowser ? <p className="text-sm leading-relaxed text-[#B8C2D3]">To use Google, open this page in Safari or Chrome using Instagram’s browser menu. Email codes and Manus are available here.</p> : <a href={`/api/continuary-auth/google/start?${new URLSearchParams({ returnTo }).toString()}`} className={`${secondary} flex items-center justify-center`}>Continue with Google</a>}
           </div>}
           <p className="mt-5 text-center text-xs leading-relaxed text-[#B8C2D3]">{AUTH_RATE_COPY}</p>
         </section>

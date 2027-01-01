@@ -85,7 +85,7 @@ function SetupScreen({ onDone }: { onDone: () => void }) {
         </p>
         <p className="text-sm opacity-60 max-w-sm">
           We'll work on <strong>{topic}</strong> for the next {showCustom ? customDuration : duration} days.
-          I'll be here when you open this. — Wren
+          I'll be here when you open this. Wren
         </p>
       </div>
     );
@@ -210,7 +210,7 @@ function SetupScreen({ onDone }: { onDone: () => void }) {
                 !isPro && "opacity-40 cursor-not-allowed"
               )}
             >
-              <span className="text-sm">Yes — Wren suggests today's focus</span>
+              <span className="text-sm">Yes, Wren suggests today's focus</span>
               {!isPro && <span className="text-xs ml-auto opacity-50">Pro</span>}
             </button>
             <button
@@ -220,7 +220,7 @@ function SetupScreen({ onDone }: { onDone: () => void }) {
                 !wrenPrompts ? "border-amber-400" : "border-white/10"
               )}
             >
-              <span className="text-sm">No — I'll write my own</span>
+              <span className="text-sm">No, I'll write my own</span>
             </button>
           </div>
         </div>
@@ -247,7 +247,7 @@ function EmptyState({ onSetup }: { onSetup: () => void }) {
       </h1>
       <p className="text-sm mb-2 opacity-70">One focus. For a defined stretch.</p>
       <p className="text-sm mb-6 opacity-50 leading-relaxed">
-        The rest of Continuary lets you hold many threads at once. This is the opposite — one thing,
+        The rest of Continuary lets you hold many threads at once. This is the opposite: one thing,
         locked in, for as long as you commit to it.
       </p>
       <p className="text-xs opacity-40 mb-6 leading-relaxed">
@@ -703,7 +703,7 @@ export default function StudyTrackerPage() {
             <button
               className="text-xs px-3 py-1.5 rounded border opacity-20 cursor-not-allowed"
               style={{ borderColor: "oklch(0.22 0.03 240)" }}
-              title="Export — Pro feature"
+              title="Export: Pro feature"
             >
               Export (Pro)
             </button>
@@ -819,7 +819,7 @@ export default function StudyTrackerPage() {
               <div className="max-w-2xl">
                 <h2 className="text-base font-medium opacity-70 mb-4">Weekly Review</h2>
                 <p className="text-sm opacity-40">
-                  Weekly review tab — coming soon. Use the Daily tab to log each session for now.
+                  Weekly review tab: coming soon. Use the Daily tab to log each session for now.
                 </p>
               </div>
             )}

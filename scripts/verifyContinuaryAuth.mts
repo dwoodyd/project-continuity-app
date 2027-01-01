@@ -124,7 +124,7 @@ async function photo(page: Page, name: string) {
 async function manualMode(page: Page) {
   // Use the existing product choice; never grant AI consent or invoke AI.
   await page.waitForLoadState('networkidle');
-  const skip = page.getByRole('button', { name: 'Skip for now — use manual mode', exact: true });
+  const skip = page.getByRole('button', { name: /^Skip for now.*use manual mode$/i });
   if (await skip.isVisible()) await skip.click();
 }
 async function rpc(ctx: BrowserContext, name: string, input?: unknown, mutation = false) {
@@ -245,7 +245,7 @@ async function freshManus(ctx: BrowserContext, item: typeof fixtures[number], re
   return response.headers().location;
 }
 function retained(member: any) {
-  return Object.fromEntries(['id', 'openId', 'name', 'isFoundingMember', 'foundingMemberCohort', 'foundingRateLocked', 'foundingTier', 'isPro', 'tier', 'planKey', 'rateType', 'billingStatus', 'paypalSubscriptionId', 'inviteCode', 'trialEndsAt'].map(key => [key, member[key]]));
+  return Object.fromEntries(['id', 'openId', 'name', 'email', 'isFoundingMember', 'foundingMemberCohort', 'foundingRateLocked', 'foundingTier', 'isPro', 'tier', 'planKey', 'rateType', 'billingStatus', 'paypalSubscriptionId', 'inviteCode', 'trialEndsAt'].map(key => [key, member[key]]));
 }
 async function assertRetained(ctx: BrowserContext, item: typeof fixtures[number], before: ReturnType<typeof retained>) {
   const me = await rpc(ctx, 'auth.me');
@@ -304,8 +304,10 @@ try {
       await page.goto(`${base}/sign-in`, { waitUntil: 'domcontentloaded' });
       await expect(page.getByRole('heading', { name: 'Keep your thread' })).toBeVisible();
       await expect(page.getByRole('group', { name: 'Already a member?' })).toBeVisible();
-      await expect(page.getByLabel('Email address', { exact: true })).toHaveCount(0);
-      await expect(page.getByRole('link', { name: 'Continue with Manus', exact: true })).toBeVisible();
+      await expect(page.getByLabel('Email address', { exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Start free', exact: true })).toBeDisabled();
+      await expect(page.getByRole('link', { name: 'Continue with Manus', exact: true })).toHaveCount(0);
+      await expect(page.locator('main')).not.toContainText(/Manus|Google/);
       await expect(page.getByRole('link', { name: 'Continue with Google', exact: true })).toHaveCount(0);
       await page.getByRole('button', { name: 'No', exact: true }).click();
       await expect(page.getByRole('button', { name: 'Start free', exact: true })).toBeVisible();
@@ -373,6 +375,38 @@ try {
     return { seatDelta: 1, canonicalAccounts: 1, betterAuthUsers: 1, ownSessionCookie: true, explicitAlreadyMember: false };
   });
 
+  await run('compiled-phone-today-pricing-about-settings-changelog-no-em-dashes', async () => {
+    if (!newMember?.id || !newContext) throw new Error('Existing signed-in signup fixture is required for copy surfaces');
+    const page = await newContext.newPage(); lastPage = page;
+    await page.setViewportSize({ width: 390, height: 844 });
+    const checked: string[] = [];
+    // /welcome is the canonical About screen. /about-app redirects there;
+    // AboutAppPage is retained source but has no mounted route in App.tsx.
+    for (const [label, route] of [['today', '/'], ['pricing', '/pricing'], ['about', '/welcome'], ['settings', '/settings'], ['changelog', '/changelog']]) {
+      await page.goto(`${base}${route}`, { waitUntil: 'domcontentloaded' });
+      await manualMode(page);
+      await expect(page.locator('main').first()).toBeVisible();
+      if (route === '/') {
+        const expand = page.getByRole('button', { name: /show full dashboard/i });
+        if (await expand.count()) await expand.click();
+        await expect(page.getByText(taskTitle, { exact: true }).first()).toBeVisible();
+      }
+      if (route === '/welcome') {
+        const heading = page.getByRole('heading', { name: /The place that remembers/ });
+        await heading.scrollIntoViewIfNeeded();
+        await expect(heading).toBeInViewport();
+      }
+      if (route === '/pricing') await expect(page.getByText('Start free', { exact: true }).first()).toBeVisible();
+      if (route === '/changelog') await expect(page.getByRole('heading', { name: 'Changelog', exact: true })).toBeVisible();
+      if (route === '/settings') await expect(page.getByLabel('Name Wren calls you', { exact: true })).toHaveValue(chosenName);
+      await expect(page.locator('body')).not.toContainText('\u2014');
+      await photo(page, `copy-${label}-390`);
+      checked.push(route);
+    }
+    expect((await rpc(newContext, 'auth.me')).id).toBe(newMember.id);
+    return { width: 390, checkedRoutes: checked, emDashFree: true, existingFixtureOnly: true, screenshotsMasked: true };
+  });
+
   await run('logout-email-relogin-original-id-old-data-name-billing', async () => {
     if (!newMember?.id || !newContext || !newProjectId) throw new Error('New signup prerequisite did not complete');
     const before = retained(await getUserByOpenId(newMember.openId)); const oldCookies = await newContext.cookies(base);
@@ -382,8 +416,8 @@ try {
     const ctx = await context(320); const page = await ctx.newPage(); lastPage = page;
     await page.goto(`${base}/signin?returnTo=%2Fsettings`, { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: 'Yes', exact: true }).click();
-    await expect(page.getByLabel('Email address', { exact: true })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Already linked? Sign in by email', exact: true }).click();
+    await expect(page.getByLabel('Email address', { exact: true })).toBeVisible();
+    await expect(page.locator('main')).not.toContainText(/Manus|Google/);
     await page.getByLabel('Email address', { exact: true }).fill(newMember.email!);
     await page.getByRole('button', { name: 'Send sign-in code', exact: true }).click();
     await expect(page.getByLabel('Six-digit email code', { exact: true })).toBeVisible();
@@ -421,8 +455,16 @@ try {
   await run('missing-email-already-member-yes-creates-no-account', async () => {
     const address = email('yes-missing'); const before = await counts(address); const ctx = await context(); const page = await ctx.newPage(); lastPage = page;
     await page.goto(`${base}/sign-in`, { waitUntil: 'domcontentloaded' }); await page.getByRole('button', { name: 'Yes', exact: true }).click();
-    await expect(page.getByLabel('Email address', { exact: true })).toHaveCount(0); await expect(page.getByRole('link', { name: 'Continue with Manus', exact: true })).toBeVisible();
-    expect((await send(ctx, address, { alreadyMember: true })).body.status).toBe('sent'); expect((await verify(ctx, address)).body.status).toBe('link_required');
+    await expect(page.getByLabel('Email address', { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Continue with Manus', exact: true })).toHaveCount(0);
+    await page.getByLabel('Email address', { exact: true }).fill(address);
+    const sent = await uiReply(page, 'send-code', () => page.getByRole('button', { name: 'Send sign-in code', exact: true }).click());
+    expect(sent.status).toBe('sent');
+    await page.getByLabel('Six-digit email code', { exact: true }).fill((await captured(address)).code);
+    const verified = await uiReply(page, 'verify-code', () => page.getByRole('button', { name: 'Verify code', exact: true }).click());
+    expect(verified.status).toBe('link_required');
+    await expect(page.getByText('Confirm your account once. Nothing is lost.', { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Continue with Manus', exact: true })).toBeVisible();
     await photo(page, 'already-member-yes-no-signup'); return noNewIdentity(address, before);
   });
 
@@ -610,12 +652,29 @@ try {
       const visitor = await context(); const address = email('off'); const before = await counts(address);
       expect((await send(visitor, address)).body.status).toBe('blocked'); expect((await post(visitor, 'verify-code', { email: address, code: '000000' })).body.status).toBe('blocked'); await noNewIdentity(address, before);
       const page = await visitor.newPage(); lastPage = page; await page.goto(`${base}/sign-in`, { waitUntil: 'domcontentloaded' });
-      await expect(page.getByText(/Email codes are unavailable right now/)).toBeVisible(); await expect(page.getByLabel('Email address', { exact: true })).toHaveCount(0); await expect(page.getByRole('link', { name: 'Continue with Manus', exact: true })).toBeVisible();
+      await expect(page.getByText(/Email codes are unavailable right now/)).toBeVisible();
+      await expect(page.getByLabel('Email address', { exact: true })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Continue with Manus', exact: true })).toHaveCount(0);
+      await page.getByRole('button', { name: 'Yes', exact: true }).click();
+      await page.getByRole('button', { name: 'Confirm original account', exact: true }).click();
+      await expect(page.getByText('Confirm your account once. Nothing is lost.', { exact: true })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Continue with Manus', exact: true })).toBeVisible();
       const start = await visitor.request.get(`${base}/api/continuary-auth/manus/start`, { maxRedirects: 0 }); expect(start.status()).toBe(302); await photo(page, 'email-off-manus-rollback');
+      const recovered = await context(); await freshManus(recovered, owner, '/settings');
+      expect((await rpc(recovered, 'auth.me')).id).toBe(owner.id);
+      expect((await rpc(ctx, 'auth.me')).id).toBe(owner.id);
+      const memberPage = await recovered.newPage(); lastPage = memberPage;
+      await memberPage.setViewportSize({ width: 390, height: 844 });
+      await memberPage.goto(`${base}/settings`, { waitUntil: 'domcontentloaded' }); await manualMode(memberPage);
+      await expect(memberPage.getByRole('status', { name: 'Sign-in update', exact: true })).toHaveText('Sign-in is getting simpler. Soon you will sign in with a code sent to your email. The first time, you will confirm your account once. Everything stays: your threads, your plan, your founding rate.');
+      await photo(memberPage, 'member-sign-in-notice-email-off-390');
+      const enabled = await post(ctx, 'settings/email-enabled', { emailEnabled: true }); expect(enabled.body.emailEnabled).toBe(true);
+      await memberPage.reload({ waitUntil: 'domcontentloaded' }); await manualMode(memberPage);
+      await expect(memberPage.getByRole('status', { name: 'Sign-in update', exact: true })).toHaveCount(0);
     } finally {
       const restored = await post(ctx, 'settings/email-enabled', { emailEnabled: true }); expect(restored.body.emailEnabled).toBe(true);
     }
-    return { exactOwnerProof: true, legacySessionAloneRejected: true, emailOffNoOTPNoAccountNoSeat: true, brandedGETManusAvailable: true, restoredEnabled: true };
+    return { exactOwnerProof: true, legacySessionAloneRejected: true, emailOffNoOTPNoAccountNoSeat: true, brandedGETManusAvailable: true, exactMemberNoticeWhenOff: true, noticeAbsentAfterEnable: true, restoredEnabled: true };
   });
   block('founding-cap-full-free-entry-secondary-stage', 'Not executed: capacity-full requires a separately approved finite secondary database or existing backend regression evidence. Shared stage counter is never artificially changed.');
   block('invite-referral-paypal-contract-regressions', 'No live payment or unrelated fixture mutations. Parent should attach the existing isolated invite/referral/PayPal regression results.');

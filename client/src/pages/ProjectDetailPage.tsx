@@ -158,7 +158,7 @@ function ReEntryModal({ projectId, onClose }: { projectId: number; onClose: () =
       notify.saved("Context captured.", { description: "Safe to step away." });
       onClose();
     },
-    onError: () => notify.error("Couldn't capture context — try again."),
+    onError: () => notify.error("Couldn't capture context. Try again."),
   });
 
   const generateReturn = trpc.ai.generateReEntryCard.useMutation();
@@ -257,7 +257,7 @@ function ReEntryModal({ projectId, onClose }: { projectId: number; onClose: () =
                     </div>
                   )}
                   <Button className="w-full" onClick={onClose}>
-                    I'm back in context — let's go
+                    I'm back in context. Let's go
                   </Button>
                 </div>
               )}
@@ -330,7 +330,7 @@ export default function ProjectDetailPage() {
       notify.saved("Timeline synced.", { description: `${data.synced} event${data.synced === 1 ? "" : "s"} added.` });
       refetchTimeline();
     },
-    onError: () => notify.error("Timeline sync failed — try again."),
+    onError: () => notify.error("Timeline sync failed. Try again."),
   });
 
   // Invalidate every projects query/input (including listActive/Paused/Cold and
@@ -356,7 +356,7 @@ export default function ProjectDetailPage() {
       notify.saved("Saved.");
       if (input.nextStep !== undefined) setEditingNext(false);
     },
-    onError: error => notify.error(error.message || "Couldn't save — try again."),
+    onError: error => notify.error(error.message || "Couldn't save. Try again."),
   });
   const archiveProject = trpc.projects.archive.useMutation();
   const deleteProject = trpc.projects.delete.useMutation();
@@ -967,12 +967,12 @@ function WorkspaceFilesTab({ projectId }: { projectId: number }) {
 
   const uploadFile = trpc.workspace.uploadFile.useMutation({
     onSuccess: () => { notify.saved("File added."); refetch(); },
-    onError: (e) => notify.error(e.message ?? "Couldn't upload — try again."),
+    onError: (e) => notify.error(e.message ?? "Couldn't upload. Try again."),
   });
 
   const deleteFile = trpc.workspace.deleteFile.useMutation({
     onSuccess: () => { notify.saved("File removed."); refetch(); },
-    onError: () => notify.error("Couldn't delete — try again."),
+    onError: () => notify.error("Couldn't delete. Try again."),
   });
 
   const [uploading, setUploading] = useState(false);
@@ -1061,17 +1061,17 @@ function WorkspaceNotesTab({ projectId }: { projectId: number }) {
 
   const createNote = trpc.workspace.createNote.useMutation({
     onSuccess: () => { notify.saved("Note saved."); refetch(); setEditingId(null); },
-    onError: () => notify.error("Couldn't save the note — try again."),
+    onError: () => notify.error("Couldn't save the note. Try again."),
   });
 
   const updateNote = trpc.workspace.updateNote.useMutation({
     onSuccess: () => { notify.saved("Note updated."); refetch(); setEditingId(null); },
-    onError: () => notify.error("Couldn't update the note — try again."),
+    onError: () => notify.error("Couldn't update the note. Try again."),
   });
 
   const deleteNote = trpc.workspace.deleteNote.useMutation({
     onSuccess: () => { notify.saved("Note removed."); refetch(); },
-    onError: () => notify.error("Couldn't delete — try again."),
+    onError: () => notify.error("Couldn't delete. Try again."),
   });
 
   const pinNote = trpc.workspace.updateNote.useMutation({
@@ -1186,7 +1186,7 @@ function WorkspaceChatTab({ projectId, projectTitle }: { projectId: number; proj
 
   const sendMessage = trpc.workspace.sendMessage.useMutation({
     onSuccess: () => { refetch(); setInput(""); },
-    onError: (e) => notify.error(e.message ?? "Couldn't send — try again."),
+    onError: (e) => notify.error(e.message ?? "Couldn't send. Try again."),
   });
 
   const clearChat = trpc.workspace.clearChat.useMutation({
@@ -1232,9 +1232,9 @@ function WorkspaceChatTab({ projectId, projectTitle }: { projectId: number; proj
               onClick={dismissWrenIntro}
             >
               <p className="whitespace-pre-wrap">
-                Hi {firstName} — I'm Wren. I'm holding the thread for <strong>{projectTitle}</strong>. Ask me anything about it — context, next steps, blockers, or what you were thinking last time.
+                Hi {firstName}. I'm Wren. I'm holding the thread for <strong>{projectTitle}</strong>. Ask me anything about it: context, next steps, blockers, or what you were thinking last time.
               </p>
-              <p className="text-xs text-muted-foreground/50 mt-0.5 italic">Wren — your Continuary companion</p>
+              <p className="text-xs text-muted-foreground/50 mt-0.5 italic">Wren: your Continuary companion</p>
               <p className="text-xs text-muted-foreground/60 mt-1">Tap to dismiss</p>
             </div>
           </div>

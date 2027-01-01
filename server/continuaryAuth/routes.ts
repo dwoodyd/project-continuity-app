@@ -21,7 +21,7 @@ export function registerContinuaryAuthRoutes(app: Express, service: Service = co
     try { await action(req, res); } catch {
       // Sanitized errors only. Do not pass provider/SQL/email details to shared
       // owner alerts, logging middleware, or the browser.
-      if (!res.headersSent) res.status(503).json({ status: "blocked", message: "Please try again or continue with Manus." });
+      if (!res.headersSent) res.status(503).json({ status: "blocked", message: "Please try again." });
     }
   };
   app.get(`${AUTH_PREFIX}/config`, handle(async (req, res) => {

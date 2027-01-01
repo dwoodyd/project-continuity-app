@@ -129,7 +129,7 @@ export default function AdminInviteCodesPage() {
             <Input
               value={label}
               onChange={(e) => setLabel(e.target.value)}
-              placeholder="Label (optional — e.g. Jane Smith)"
+              placeholder="Label (optional: e.g. Jane Smith)"
               className="flex-1"
               onKeyDown={(e) => e.key === "Enter" && generate.mutate({ label: label.trim() || undefined, expiresInDays: expiresInDays || undefined })}
             />
@@ -182,7 +182,7 @@ export default function AdminInviteCodesPage() {
             <Input
               value={bulkPrefix}
               onChange={(e) => setBulkPrefix(e.target.value)}
-              placeholder="Optional — e.g. Beta Wave 1"
+              placeholder="Optional: e.g. Beta Wave 1"
               className="flex-1"
             />
           </div>

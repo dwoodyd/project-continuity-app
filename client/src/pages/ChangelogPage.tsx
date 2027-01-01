@@ -157,7 +157,7 @@ export default function ChangelogPage() {
     >
       <PageMeta
         title="Changelog"
-        description="Every update to Continuary — new features, improvements, and fixes. See what's been built for minds that keep going."
+        description="Every update to Continuary: new features, improvements, and fixes. See what's been built for minds that keep going."
         path="/changelog"
       />
 
@@ -178,7 +178,7 @@ export default function ChangelogPage() {
             Changelog
           </h1>
           <p className="text-base leading-relaxed" style={{ color: "oklch(0.65 0.016 240)" }}>
-            Every update to Continuary — new features, improvements, and fixes.
+            Every update to Continuary: new features, improvements, and fixes.
             Built for minds that keep going.
           </p>
         </header>

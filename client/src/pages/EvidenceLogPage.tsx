@@ -360,7 +360,7 @@ export default function EvidenceLogPage() {
           style={{ background: "var(--card)", borderColor: "var(--border)" }}
         >
           <p className="text-xs font-semibold uppercase tracking-widest mb-3 text-muted-foreground">
-            Activity — past year
+            Activity: past year
           </p>
           <ActivityHeatmap />
         </div>
@@ -414,7 +414,7 @@ export default function EvidenceLogPage() {
         {/* Closing note */}
         <div className="text-center py-4">
           <p className="text-xs text-muted-foreground/60 italic max-w-sm mx-auto leading-relaxed">
-            This log doesn't measure what you produced. It measures who you are — someone who keeps showing up, even when it's hard.
+            This log doesn't measure what you produced. It measures who you are: someone who keeps showing up, even when it's hard.
           </p>
         </div>
       </div>

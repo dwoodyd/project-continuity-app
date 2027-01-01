@@ -94,7 +94,7 @@ export default function PrivacyPage() {
               <li>
                 <strong>Scope requested:</strong>{" "}
                 <code className="text-xs bg-muted px-1 py-0.5 rounded">https://www.googleapis.com/auth/calendar.readonly</code>{" "}
-                — read-only access to your calendar events. Continuary cannot create, edit, or
+                : read-only access to your calendar events. Continuary cannot create, edit, or
                 delete calendar events.
               </li>
               <li>
@@ -104,7 +104,7 @@ export default function PrivacyPage() {
               <li>
                 <strong>How it is used:</strong> Calendar events are included as context in your
                 morning check-in and weekly planning AI prompts so Continuary can account for
-                your schedule when generating guidance. Event data is not stored permanently —
+                your schedule when generating guidance. Event data is not stored permanently:
                 it is fetched fresh each time and processed in memory only.
               </li>
               <li>
@@ -150,17 +150,17 @@ export default function PrivacyPage() {
             <p className="mb-2">You can, at any time:</p>
             <ul className="list-disc list-inside space-y-1 text-foreground/80">
               <li>
-                <strong>Delete your account</strong> — go to Settings → scroll to the bottom →
+                <strong>Delete your account</strong>: go to Settings → scroll to the bottom →
                 "Delete Account". This permanently and immediately removes all your data from our
                 servers. This action cannot be undone.
               </li>
               <li>
-                <strong>Export your data</strong> — go to Settings → AI Data &amp; Privacy →
+                <strong>Export your data</strong>: go to Settings → AI Data &amp; Privacy →
                 "Export my data" to download a full JSON archive of your projects, check-ins,
                 vault items, and focus sessions.
               </li>
               <li>
-                <strong>Opt out of notifications</strong> — toggle off in Settings → Notifications
+                <strong>Opt out of notifications</strong>: toggle off in Settings → Notifications
                 at any time.
               </li>
             </ul>

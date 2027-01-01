@@ -52,25 +52,25 @@ const PRICING_TABLE: PricingRow[] = [
   { feature: "Threshold Diagnosis", free: true, pro: true, keeper: true },
   { feature: "Markdown / Obsidian export", free: true, pro: true, keeper: true },
   // Focus Sessions
-  { feature: "Focus Sessions — on-demand", free: "1 / week", pro: "Unlimited", keeper: "Unlimited" },
-  { feature: "Focus Sessions — ambient soundscapes", free: true, pro: true, keeper: true },
-  { feature: "Focus Sessions — chat with Wren", free: true, pro: true, keeper: true },
-  { feature: "Focus Sessions — Wren check-ins", free: true, pro: true, keeper: true },
-  { feature: "Focus Sessions — book ahead", free: false, pro: true, keeper: true },
-  { feature: "Focus Sessions — pop-out window", free: false, pro: true, keeper: true },
-  { feature: "Focus Sessions — picture-in-picture (PIP)", free: false, pro: true, keeper: true },
-  { feature: "Focus Sessions — export weave", free: false, pro: true, keeper: true },
-  { feature: "Focus Sessions — chat history", free: "Current session", pro: "Last 7 days", keeper: "Full history" },
+  { feature: "Focus Sessions: on-demand", free: "1 / week", pro: "Unlimited", keeper: "Unlimited" },
+  { feature: "Focus Sessions: ambient soundscapes", free: true, pro: true, keeper: true },
+  { feature: "Focus Sessions: chat with Wren", free: true, pro: true, keeper: true },
+  { feature: "Focus Sessions: Wren check-ins", free: true, pro: true, keeper: true },
+  { feature: "Focus Sessions: book ahead", free: false, pro: true, keeper: true },
+  { feature: "Focus Sessions: pop-out window", free: false, pro: true, keeper: true },
+  { feature: "Focus Sessions: picture-in-picture (PIP)", free: false, pro: true, keeper: true },
+  { feature: "Focus Sessions: export weave", free: false, pro: true, keeper: true },
+  { feature: "Focus Sessions: chat history", free: "Current session", pro: "Last 7 days", keeper: "Full history" },
   // Single Focus Mode
-  { feature: "Single Focus Mode — active focuses", free: "1 (up to 60 days)", pro: "Up to 2 (365 days)", keeper: "Unlimited" },
-  { feature: "Single Focus Mode — Wren daily prompts", free: false, pro: true, keeper: true },
-  { feature: "Single Focus Mode — past focuses history", free: "Last 3", pro: "Unlimited", keeper: "Unlimited" },
-  { feature: "Single Focus Mode — export focus log", free: false, pro: true, keeper: true },
+  { feature: "Single Focus Mode: active focuses", free: "1 (up to 60 days)", pro: "Up to 2 (365 days)", keeper: "Unlimited" },
+  { feature: "Single Focus Mode: Wren daily prompts", free: false, pro: true, keeper: true },
+  { feature: "Single Focus Mode: past focuses history", free: "Last 3", pro: "Unlimited", keeper: "Unlimited" },
+  { feature: "Single Focus Mode: export focus log", free: false, pro: true, keeper: true },
   // Studios (Phase 2)
-  { feature: "Studios — Wren-hosted group focus sessions", free: false, pro: true, keeper: "Priority" },
+  { feature: "Studios: Wren-hosted group focus sessions", free: false, pro: true, keeper: "Priority" },
   // Keeper-only
   { feature: "Deep Intelligence reports", free: false, pro: true, keeper: true },
-  { feature: "Priority support — direct founder access", free: false, pro: true, keeper: true },
+  { feature: "Priority support: direct founder access", free: false, pro: true, keeper: true },
   { feature: "Monthly office hours with founder", free: false, pro: false, keeper: true },
 ];
 
@@ -166,7 +166,7 @@ export default function ProPage() {
   return (
     <>
       <PageMeta
-        title="Continuary Pricing — Free, Pro & Keeper Plans"
+        title="Continuary Pricing: Free, Pro & Keeper Plans"
         description="First 100 members get 90 days of Pro, no card, and a locked founding rate. Your founding rate stays locked for as long as you stay subscribed."
         path="/pricing"
       />
@@ -261,7 +261,7 @@ export default function ProPage() {
 
         <aside className="mb-8 border-y border-[#D3D6D0] py-4 text-center" aria-label="Your data and exports">
           <p className="text-sm leading-6 text-[#6B6F68]">
-            Your words remain yours. <span className="font-semibold text-[#2A2D28]">Export as Markdown any time—on every plan, including Free.</span>
+            Your words remain yours. <span className="font-semibold text-[#2A2D28]">Export as Markdown any time, on every plan, including Free.</span>
           </p>
         </aside>
 
@@ -299,7 +299,7 @@ export default function ProPage() {
                 "Knowledge Vault & Scratch Pad",
                 "Evidence Log & Emotional Cycle",
                 "Weekly Compass & Review",
-                "Markdown export — always free",
+                "Markdown export: always free",
                 "Clarity Engine (basic)",
                 "Single Focus Mode (1 active, 60 days)",
                 "Focus Sessions (1 / week, chat with Wren)",
@@ -354,12 +354,12 @@ export default function ProPage() {
               </div>
                 <ul className="space-y-1.5 flex-1">
                   {[
-                    "Everything in Free — unlimited",
+                    "Everything in Free: unlimited",
                     "Unlimited Focus Sessions",
                     "Focus Sessions: book ahead, pop-out, PIP, export weave",
                     "Single Focus Mode: 2 focuses, Wren prompts, 365-day max",
                     "Deep Intelligence reports",
-                    "Priority support — direct founder access",
+                    "Priority support: direct founder access",
                   ].map((f) => (
                     <li key={f} className="flex items-start gap-2 text-xs text-[#6B6F68]">
                       <Check size={11} className="text-foreground mt-0.5 shrink-0" />{f}
@@ -416,9 +416,9 @@ export default function ProPage() {
                 <ul className="space-y-1.5 flex-1">
                   {[
                     "Everything in Pro",
-                    "Unlimited Single Focus Mode — no duration cap",
+                    "Unlimited Single Focus Mode: no duration cap",
                     "Weekly Compass deep-dive",
-                    "Studios — priority access (Phase 2)",
+                    "Studios: priority access (Phase 2)",
                     "Monthly office hours with founder",
                   ].map((f) => (
                     <li key={f} className="flex items-start gap-2 text-xs text-[#6B6F68]">
@@ -448,7 +448,7 @@ export default function ProPage() {
         {isActive && (
           <div className="text-center mb-8 space-y-2">
             <p className="text-xs text-[#6B6F68]">
-              Active since {status?.proSince ? new Date(status.proSince).toLocaleDateString() : "—"}
+              Active since {status?.proSince ? new Date(status.proSince).toLocaleDateString() : "–"}
             </p>
             <Button variant="outline" size="sm" onClick={handleCancel} disabled={cancelling}
               className="text-[#6B6F68] border-[#D3D6D0] hover:text-red-400 hover:border-red-400/40 bg-transparent">
@@ -507,11 +507,11 @@ export default function ProPage() {
             },
             {
               q: "Can I cancel anytime?",
-              a: "Yes. Cancel from Settings at any time — no penalty, no questions. You keep access until the end of your current billing period.",
+              a: "Yes. Cancel from Settings at any time. No penalty, no questions. You keep access until the end of your current billing period.",
             },
             {
               q: "Is there a free tier?",
-              a: "Yes. Core daily tools — check-ins, Today dashboard, projects, Scratch Pad, Evidence Log, and Emotional Cycle — are always free. Pro and Keeper unlock Wren AI, voice capture, vault storage, and advanced features.",
+              a: "Yes. Core daily tools (check-ins, Today dashboard, projects, Scratch Pad, Evidence Log, and Emotional Cycle) are always free. Pro and Keeper unlock Wren AI, voice capture, vault storage, and advanced features.",
             },
             {
               q: "What's the difference between Pro and Keeper?",
@@ -519,11 +519,11 @@ export default function ProPage() {
             },
             {
               q: "Is Continuary a therapy app?",
-              a: "No. Wren is a productivity companion, not a clinician. Continuary helps you build structure and continuity — it's not a substitute for therapy, medication, or professional mental health support.",
+              a: "No. Wren is a productivity companion, not a clinician. Continuary helps you build structure and continuity. It's not a substitute for therapy, medication, or professional mental health support.",
             },
             {
               q: "Does it work on mobile?",
-              a: "Yes. Continuary is a progressive web app (PWA) — install it from your browser on iOS or Android for a native-feeling experience with offline support and push notifications.",
+              a: "Yes. Continuary is a progressive web app (PWA). Install it from your browser on iOS or Android for a native-feeling experience with offline support and push notifications.",
             },
           ].map(({ q, a }) => (
             <details
@@ -545,7 +545,7 @@ export default function ProPage() {
               className="text-[#6B6F68] hover:text-foreground transition-colors underline underline-offset-2">
               Permission to Start
             </a>
-            {" "}— the companion book, now available in{" "}
+            {" "}, the companion book, now available in{" "}
             <a href="https://www.soulengineer.online/books" target="_blank" rel="noopener noreferrer"
               className="text-[#6B6F68] hover:text-foreground transition-colors underline underline-offset-2">
               digital

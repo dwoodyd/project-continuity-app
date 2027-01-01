@@ -251,7 +251,7 @@ export default function FocusModePage() {
               <Textarea
                 value={intention}
                 onChange={(e) => setIntention(e.target.value)}
-                placeholder="Be specific. Not 'work on project' — 'write the intro paragraph for section 2'..."
+                placeholder="Be specific. Not 'work on project': 'write the intro paragraph for section 2'..."
                 className="min-h-[100px] resize-none text-sm"
                 autoFocus
                 onKeyDown={(e) => {
@@ -473,7 +473,7 @@ export default function FocusModePage() {
                           notify.saved("Stopping point saved.", { description: "Pick up right where you left off." });
                           navigate("/");
                         } catch {
-                          notify.error("Couldn't save — try again.");
+                          notify.error("Couldn't save. Try again.");
                         } finally {
                           setSavingStoppingPoint(false);
                         }
@@ -523,7 +523,7 @@ export default function FocusModePage() {
               )}
               {driftCount > 0 && (
                 <p className="text-sm text-amber-600 dark:text-amber-400 mt-2">
-                  {driftCount} drift{driftCount !== 1 ? "s" : ""} detected — awareness is the first step.
+                  {driftCount} drift{driftCount !== 1 ? "s" : ""} detected: awareness is the first step.
                 </p>
               )}
             </div>

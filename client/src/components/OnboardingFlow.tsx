@@ -213,7 +213,7 @@ function ReEntryCard({ active }: { active: boolean }) {
         "I want this shipped before the end of the quarter. I keep opening the file and closing it. I don't know where I left off."
       </p>
       <div style={{ marginTop: "1rem", display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
-        {["Chapter 3 — Market Positioning", "Last opened 6 days ago", "3 open threads"].map(tag => (
+        {["Chapter 3: Market Positioning", "Last opened 6 days ago", "3 open threads"].map(tag => (
           <span key={tag} style={{ fontSize: "0.72rem", padding: "0.25rem 0.65rem", borderRadius: 999, background: "rgba(255,255,255,0.06)", color: "rgba(255,255,255,0.45)", letterSpacing: "0.04em" }}>
             {tag}
           </span>
@@ -318,7 +318,7 @@ function ClarityTiles({ active }: { active: boolean }) {
 
 // ─── Slide 5: Identity Card (typewriter) ─────────────────────────────────────
 const IDENTITY_SENTENCE =
-  "You are someone who keeps returning to the work — even when it's hard, even after gaps, even when you can't see the whole path.";
+  "You are someone who keeps returning to the work, even when it's hard, even after gaps, even when you can't see the whole path.";
 
 function IdentityCard({ active }: { active: boolean }) {
   const [text, setText] = useState("");
@@ -459,7 +459,7 @@ function VaultGraphPreview({ active }: { active: boolean }) {
   // Tutorial caption steps (demo-only): step 0 = nodes, 1 = edges, 2 = big-picture
   const TUTORIAL_STEPS = [
     { icon: "●", text: "Each dot is a note, session, or decision in your Vault.", highlight: "node" as const },
-    { icon: "—", text: "Lines appear when two entries share a tag or project.", highlight: "edge" as const },
+    { icon: "–", text: "Lines appear when two entries share a tag or project.", highlight: "edge" as const },
     { icon: "◎", text: "Over time the map reveals clusters you didn't plan.", highlight: "none" as const },
   ];
   const [tutStep, setTutStep] = useState(-1);
@@ -909,7 +909,7 @@ export function OnboardingFlow({ onSkip }: Props) {
               </h1>
               <DelayedCTA active={isActive(1)} delay={2800}>
                 <p style={ledeStyle}>
-                  Continuary is the workspace that holds your thread when you can't — and
+                  Continuary is the workspace that holds your thread when you can't, and
                   shows you, in your own evidence, who you're becoming.
                 </p>
                 <div style={rowStyle}>
@@ -960,7 +960,7 @@ export function OnboardingFlow({ onSkip }: Props) {
               </h1>
               <p style={quietStyle}>
                 Tell it the project you've been avoiding. It diagnoses what's actually at
-                the door — overwhelm, fog, identity drift, fear — and gives you the
+                the door (overwhelm, fog, identity drift, fear) and gives you the
                 smallest possible first move.
               </p>
               <DelayedCTA active={isActive(3)} delay={1800}>
@@ -1006,7 +1006,7 @@ export function OnboardingFlow({ onSkip }: Props) {
               </div>
               <div style={eyebrowStyle()}>Evidence Log</div>
               <h1 style={headlineStyle}>
-                <WordReveal active={isActive(5)} delayOffset={100}>Every month, one sentence —</WordReveal>
+                <WordReveal active={isActive(5)} delayOffset={100}>Every month, one sentence: </WordReveal>
                 <br />
                 <span style={accentStyle}>
                   <WordReveal active={isActive(5)} delayOffset={700}>in your own evidence.</WordReveal>

@@ -57,11 +57,16 @@ test("public /sign-in and /signin require explicit membership before any code; e
   for (const path of ["/sign-in", "/signin"]) {
     await page.goto(path);
     await expect(page.getByRole("group", { name: "Already a member?" })).toBeVisible();
-    await expect(page.getByLabel("Email address", { exact: true })).toHaveCount(0);
+    await expect(page.getByLabel("Email address", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Start free", exact: true })).toBeDisabled();
     await expect(page.getByText("First 100 members get 90 days of Pro, no card, and a locked founding rate.", { exact: true })).toBeVisible();
     await expect(page.getByText("Your founding rate stays locked for as long as you stay subscribed.", { exact: true })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Continue with Manus", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Continue with Manus", exact: true })).toHaveCount(0);
+    await expect(page.locator("main")).not.toContainText(/Manus|Google/);
     await expect(page.getByRole("link", { name: "Continue with Google" })).toHaveCount(0);
+    await page.getByLabel("Email address", { exact: true }).fill("draft@example.test");
+    await page.getByLabel("Email address", { exact: true }).press("Enter");
+    await expect(page.getByRole("button", { name: "Start free", exact: true })).toBeDisabled();
     expect(calls).toHaveLength(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
@@ -74,20 +79,76 @@ test("Yes never sends automatically; already-linked email explicitly sends alrea
   const calls = await mockAuth(page);
   await page.goto("/sign-in?returnTo=%2Fprojects%3Ftag%3Dmember");
   await page.getByRole("button", { name: "Yes", exact: true }).click();
-  await expect(page.getByLabel("Email address", { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel("Email address", { exact: true })).toBeVisible();
   expect(calls).toHaveLength(0);
-  const manusHref = await page.getByRole("link", { name: "Continue with Manus", exact: true }).getAttribute("href");
-  const manus = new URL(manusHref!, "https://app.test");
-  const linkReturn = new URL(manus.searchParams.get("returnTo")!, "https://app.test");
-  expect(linkReturn.pathname).toBe("/sign-in");
-  expect(linkReturn.searchParams.get("link")).toBe("1");
-  expect(linkReturn.searchParams.get("returnTo")).toBe("/projects?tag=member");
-  await page.getByRole("button", { name: "Already linked? Sign in by email", exact: true }).click();
+  await expect(page.locator("main")).not.toContainText(/Manus|Google/);
   await page.getByLabel("Email address", { exact: true }).fill("Member@Example.test");
   await page.getByRole("button", { name: "Send sign-in code", exact: true }).click();
   await expect(page.getByLabel("Six-digit email code", { exact: true })).toBeVisible();
   expect(calls[0]).toEqual({ endpoint: "send-code", body: { email: "member@example.test", intent: "sign-in", alreadyMember: true, returnTo: "/projects?tag=member" } });
 });
+
+test("linked existing-member Yes signs in code-only without original-account entry", async ({ page }) => {
+  const calls = await mockAuth(page, {}, { verify: { status: "signed_in", returnTo: "/oauth/authorize/continue" } });
+  await page.goto("/sign-in");
+  await page.getByLabel("Email address", { exact: true }).fill("linked@example.test");
+  await page.getByRole("button", { name: "Yes", exact: true }).click();
+  await page.getByRole("button", { name: "Send sign-in code", exact: true }).click();
+  await expect(page.locator("main")).not.toContainText(/Manus|Google/);
+  await page.getByLabel("Six-digit email code", { exact: true }).fill("123456");
+  await page.getByRole("button", { name: "Verify code", exact: true }).click();
+  await expect(page).toHaveURL(/\/oauth\/authorize\/continue$/);
+  expect(calls.map(item => item.endpoint)).toEqual(["send-code", "verify-code"]);
+  expect(calls[0].body.alreadyMember).toBe(true);
+});
+
+test("existing no-email member deliberately opens original-account confirmation without sending a code", async ({ page }) => {
+  const calls = await mockAuth(page);
+  await page.goto("/sign-in?returnTo=%2Fprojects%3Ftag%3Dmember");
+  await page.getByRole("button", { name: "Yes", exact: true }).click();
+  await expect(page.locator("main")).not.toContainText(/Manus|Google/);
+  await page.getByRole("button", { name: "Confirm original account", exact: true }).click();
+  await expect(page.getByText("Confirm your account once. Nothing is lost.", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Email address", { exact: true })).toHaveCount(0);
+  const link = new URL((await page.getByRole("link", { name: "Continue with Manus", exact: true }).getAttribute("href"))!, "https://app.test");
+  const destination = new URL(link.searchParams.get("returnTo")!, "https://app.test");
+  expect(destination.pathname).toBe("/sign-in");
+  expect(destination.searchParams.get("link")).toBe("1");
+  expect(destination.searchParams.get("returnTo")).toBe("/projects?tag=member");
+  expect(calls).toHaveLength(0);
+});
+
+test("config failure stays provider-free unless an existing member explicitly chooses emergency confirmation", async ({ page }) => {
+  const calls = await mockAuth(page, {}, { configFails: true });
+  await page.goto("/sign-in?returnTo=%2Foauth%2Fauthorize%2Fcontinue");
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.locator("main")).not.toContainText(/Manus|Google/);
+  await page.getByRole("button", { name: "No", exact: true }).click();
+  await expect(page.locator("main")).not.toContainText(/Manus|Google/);
+  await expect(page.getByRole("button", { name: "Start free", exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "Yes", exact: true }).click();
+  await page.getByRole("button", { name: "Confirm original account", exact: true }).click();
+  await expect(page.getByText("Confirm your account once. Nothing is lost.", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Continue with Manus", exact: true })).toHaveAttribute("href", "/api/continuary-auth/manus/start?returnTo=%2Foauth%2Fauthorize%2Fcontinue");
+  expect(calls).toHaveLength(0);
+});
+
+for (const failure of ["network", "malformed", "stale-provider-error"]) {
+  test(`ordinary ${failure} failure stays provider-free and preserves retryable email`, async ({ page }) => {
+    await mockAuth(page);
+    await page.route("**/api/continuary-auth/send-code", route => failure === "network" ? route.abort()
+      : failure === "malformed" ? route.fulfill({ status: 503, contentType: "text/html", body: "Unavailable" })
+      : route.fulfill({ status: 503, json: { message: "Try Google or continue with Manus." } }));
+    await page.goto("/sign-in");
+    await page.getByLabel("Email address", { exact: true }).fill("retry@example.test");
+    await page.getByRole("button", { name: "No", exact: true }).click();
+    await page.getByRole("button", { name: "Start free", exact: true }).click();
+    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(page.locator("main")).not.toContainText(/Manus|Google/);
+    await expect(page.getByLabel("Email address", { exact: true })).toHaveValue("retry@example.test");
+    await expect(page.getByRole("button", { name: "Start free", exact: true })).toBeEnabled();
+  });
+}
 
 test("No starts passwordless signup, six-digit paste, resend countdown, JSON credentials and success-only stored return cleanup", async ({ page }) => {
   const calls = await mockAuth(page, {}, { verify: { status: "signed_in", returnTo: "/oauth/authorize/continue" } });
@@ -125,6 +186,7 @@ test("duplicate/unlinked link_required prevents auth, new sends and claims; dire
   await page.getByLabel("Six-digit email code", { exact: true }).fill("123456");
   await page.getByRole("button", { name: "Verify code", exact: true }).click();
   await expect(page.getByText(/No new account or founding seat has been created/)).toBeVisible();
+  await expect(page.getByText("Confirm your account once. Nothing is lost.", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Start free", exact: true })).toHaveCount(0);
   await expect(page.getByLabel("Six-digit email code", { exact: true })).toHaveCount(0);
   await expect(page).toHaveURL(/\/sign-in$/);
@@ -195,7 +257,8 @@ test("owner-only one-step email-off switch changes to usable Manus fallback and 
   await page.goto("/sign-in?returnTo=%2Fprojects");
   await page.getByRole("button", { name: "Use Manus only", exact: true }).click();
   await expect(page.getByText(/Email sign-in is off. Continue with Manus/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "No", exact: true })).toHaveCount(0);
+  await expect(page.getByLabel("Email address", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start free", exact: true })).toBeDisabled();
   await expect(page.getByRole("link", { name: "Continue with Manus", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Continue with Manus", exact: true })).toHaveAttribute("href", "/api/continuary-auth/manus/start?returnTo=%2Fprojects");
   expect(calls).toEqual([{ endpoint: "email-enabled", body: { emailEnabled: false } }]);
@@ -212,6 +275,11 @@ test("email off or config failure provides immediate usable Manus and no code se
   const calls = await mockAuth(page, { emailEnabled: false });
   await page.goto("/signin?returnTo=%2Fredeem-referral");
   await expect(page.getByText(/Email codes are unavailable right now/)).toBeVisible();
+  await expect(page.getByLabel("Email address", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Continue with Manus", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Yes", exact: true }).click();
+  await page.getByRole("button", { name: "Confirm original account", exact: true }).click();
+  await expect(page.getByText("Confirm your account once. Nothing is lost.", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Continue with Manus", exact: true })).toHaveAttribute("href", /manus\/start\?returnTo=%2Fredeem-referral/);
   await expect(page.getByRole("button", { name: "No", exact: true })).toHaveCount(0);
   expect(calls).toHaveLength(0);
@@ -222,7 +290,9 @@ test("failed config and failed send remain retryable without losing destination"
   await page.goto("/sign-in?returnTo=%2Fpro%2Fsuccess%3Ftoken%3Dtest");
   await expect(page.getByRole("alert")).toBeVisible();
   await expect(page.getByRole("button", { name: "Retry sign-in options", exact: true })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Continue with Manus", exact: true })).toHaveAttribute("href", /returnTo=%2Fpro%2Fsuccess%3Ftoken%3Dtest/);
+  await expect(page.getByLabel("Email address", { exact: true })).toBeVisible();
+  await expect(page.locator("main")).not.toContainText(/Manus|Google/);
+  await expect(page.getByRole("link", { name: "Continue with Manus", exact: true })).toHaveCount(0);
   expect(calls).toHaveLength(0);
 });
 
@@ -233,6 +303,7 @@ test("failed email send preserves entered address and allows deliberate retry", 
   await page.getByLabel("Email address", { exact: true }).fill("draft@example.test");
   await page.getByRole("button", { name: "Start free", exact: true }).click();
   await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.locator("main")).not.toContainText(/Manus|Google/);
   await expect(page.getByLabel("Email address", { exact: true })).toHaveValue("draft@example.test");
   await page.getByRole("button", { name: "Start free", exact: true }).click();
   await expect(page.getByRole("alert")).toBeVisible();
@@ -284,6 +355,7 @@ test("wrong or expired OTP gives retryable error without issuing auth or clearin
   await page.getByLabel("Six-digit email code", { exact: true }).fill("000000");
   await page.getByRole("button", { name: "Verify code", exact: true }).click();
   await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.locator("main")).not.toContainText(/Manus|Google/);
   await expect(page.getByLabel("Six-digit email code", { exact: true })).toHaveValue("000000");
   await expect(page).toHaveURL(/\/sign-in$/);
   expect(await page.evaluate(() => localStorage.getItem("continuary_return_path"))).toBe("/projects");
@@ -297,19 +369,22 @@ test("server blocked verification and rate limits do not authenticate; deliberat
   await page.getByLabel("Email address", { exact: true }).fill("limited@example.test");
   await page.getByRole("button", { name: "Start free", exact: true }).click();
   await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.locator("main")).not.toContainText(/Manus|Google/);
   await expect(page.getByRole("button", { name: "Start free", exact: true })).toBeDisabled();
   expect(calls).toHaveLength(1);
 });
 
-test("Google enabled uses only first-party endpoint; Instagram Chromium emulation gives external-browser guidance", async ({ page, browser }) => {
+test("Google stays hidden even if config advertises it, including Instagram Chromium emulation", async ({ page, browser }) => {
   await mockAuth(page, { googleEnabled: true });
   await page.goto("/sign-in?returnTo=%2Fprojects");
-  await expect(page.getByRole("link", { name: "Continue with Google", exact: true })).toHaveAttribute("href", "/api/continuary-auth/google/start?returnTo=%2Fprojects");
+  await expect(page.getByRole("link", { name: "Continue with Google", exact: true })).toHaveCount(0);
+  await expect(page.locator("main")).not.toContainText(/Manus|Google/);
   const context = await browser.newContext({ userAgent: "Mozilla/5.0 iPhone Instagram 321", viewport: { width: 390, height: 844 } });
   const instagram = await context.newPage();
   await mockAuth(instagram, { googleEnabled: true });
   await instagram.goto("/sign-in");
-  await expect(instagram.getByText(/open this page in Safari or Chrome using Instagram/)).toBeVisible();
+  await expect(instagram.getByLabel("Email address", { exact: true })).toBeVisible();
+  await expect(instagram.locator("main")).not.toContainText(/Manus|Google/);
   await expect(instagram.getByRole("link", { name: "Continue with Google", exact: true })).toHaveCount(0);
   await context.close();
 });

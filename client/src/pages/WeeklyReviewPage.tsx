@@ -61,7 +61,7 @@ export default function WeeklyReviewPage() {
       utils.ai.getWrenLetter.invalidate({ weekKey });
     },
     onError: () => {
-      setError("Wren couldn't quite read this week — try again?");
+      setError("Wren couldn't quite read this week. Try again?");
       setGenerating(false);
     },
   });
@@ -225,7 +225,7 @@ export default function WeeklyReviewPage() {
               Ask Wren to read your week
             </p>
             <p className="text-sm mb-5 max-w-sm mx-auto" style={{ color: "oklch(0.60 0.05 240)" }}>
-              Wren reads your past 7 days — check-ins, focus sessions, projects — and writes you back. One letter, four beats.
+              Wren reads your past 7 days (check-ins, focus sessions, projects) and writes you back. One letter, four beats.
             </p>
             <Button
               onClick={handleGenerate}

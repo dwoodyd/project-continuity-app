@@ -219,7 +219,7 @@ function NewSessionView({
       <div>
         <div className="flex items-center justify-between mb-3">
           <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-            Brain dump — say everything
+            Brain dump: say everything
           </p>
           <VoiceDictationButton
             onTranscript={(text) =>
@@ -235,7 +235,7 @@ function NewSessionView({
           className="min-h-[180px] text-base resize-none bg-card border-border focus:border-amber-500/60"
         />
         <p className="text-xs text-muted-foreground mt-1.5">
-          {brainDump.length} characters — more context gives better clarity
+          {brainDump.length} characters: more context gives better clarity
         </p>
       </div>
 
@@ -379,10 +379,10 @@ function ResultView({
       session.whatYouNeed ? `What I need:\n${session.whatYouNeed}` : null,
       session.nextRightStep ? `Next right step:\n${session.nextRightStep}` : null,
     ].filter(Boolean);
-    const content = `Clarity Map — ${modeInfo?.label ?? session.mode}\n${format(new Date(session.createdAt), "MMM d, yyyy h:mm a")}\n\n${parts.join("\n\n")}`;
+    const content = `Clarity Map: ${modeInfo?.label ?? session.mode}\n${format(new Date(session.createdAt), "MMM d, yyyy h:mm a")}\n\n${parts.join("\n\n")}`;
     const title = session.signalLine
       ? session.signalLine.substring(0, 100)
-      : `Clarity Map — ${format(new Date(session.createdAt), "MMM d")}` ;
+      : `Clarity Map: ${format(new Date(session.createdAt), "MMM d")}` ;
     saveToVault.mutate({ title, content, contentClass: "draft" });
     setSavedToVault(true);
   };
@@ -421,7 +421,7 @@ function ResultView({
               navigator.clipboard.writeText(parts.join("\n\n")).then(() => {
                 notify.saved("Session summary copied to clipboard.");
               }).catch(() => {
-                notify.error("Copy failed — please try again.");
+                notify.error("Copy failed. Please try again.");
               });
             }}
           >
@@ -509,7 +509,7 @@ function ResultView({
         <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-4 space-y-2">
           <p className="text-xs font-semibold uppercase tracking-widest text-amber-400">Movement break</p>
           <p className="text-sm text-muted-foreground leading-relaxed">
-            Your nervous system is activated. Before acting on your next step, try 2 minutes of movement — walk around the room, shake out your hands, or do 10 slow breaths. ADHD brains often need a physical reset to access clear thinking.
+            Your nervous system is activated. Before acting on your next step, try 2 minutes of movement: walk around the room, shake out your hands, or do 10 slow breaths. ADHD brains often need a physical reset to access clear thinking.
           </p>
           <div className="flex flex-wrap gap-2 pt-1">
             {["Walk around", "Shake it out", "10 slow breaths", "Stretch"].map((action) => (
@@ -528,7 +528,7 @@ function ResultView({
             Imagine a close friend came to you with exactly this situation. What would you say to them? Sometimes the distance of the third person unlocks the clarity the first person can't access.
           </p>
           <p className="text-sm text-foreground/70 italic border-l-2 border-amber-400/40 pl-3">
-            "If my friend told me: '{session.whatIsHappening.substring(0, 80)}{session.whatIsHappening.length > 80 ? '…' : ''}' — I would tell them…"
+            "If my friend told me: '{session.whatIsHappening.substring(0, 80)}{session.whatIsHappening.length > 80 ? '…' : ''}'. I would tell them…"
           </p>
         </div>
       )}
@@ -806,18 +806,18 @@ function HistoryView({
 // ── Pattern Analysis view ─────────────────────────────────────────────────────
 // Brief concept summaries for client-side display (mirrors server CHAPTER_CONCEPTS)
 const CLIENT_CHAPTER_CONCEPTS: Record<string, string> = {
-  intro:       "the idea that you already have permission — you don't need to earn the right to start",
+  intro:       "the idea that you already have permission. You don't need to earn the right to start",
   ch1:         "the real problem not being laziness, but the weight of starting itself",
   ch2:         "why standard productivity advice breaks down at the moment of beginning",
-  ch3:         "what resistance might actually be protecting — and why that matters",
+  ch3:         "what resistance might actually be protecting, and why that matters",
   ch4:         "giving yourself permission before performance, not after",
-  ch5:         "the threshold moment — that specific instant before action where everything stalls",
+  ch5:         "the threshold moment: that specific instant before action where everything stalls",
   ch6:         "finding the first movable step when everything feels immovable",
   ch7:         "lowering friction so starting becomes the path of least resistance",
   ch8:         "what to do when the timer ends and the session is over",
   ch9:         "the different kinds of stuck and how to recognize which one you're in",
   ch10:        "creative block, shame, and the practice of returning without judgment",
-  ch11:        "building a practice you can actually return to — not a perfect one",
+  ch11:        "building a practice you can actually return to, not a perfect one",
   ch12:        "knowing when this method is not enough and what to do then",
   conclusion:  "starting small and returning often as the whole practice",
 };
@@ -919,7 +919,7 @@ function PatternsView({
             >
               <BookOpen className="w-4 h-4 mt-0.5 flex-shrink-0" style={{ color: "oklch(0.74 0.14 72)" }} />
               <p className="text-sm text-foreground/80 leading-snug">
-                {chapterTitle ? <><span className="font-medium" style={{ color: "oklch(0.74 0.14 72)" }}>{chapterTitle.split(":")[0]}</span> of <span className="italic">Permission to Start</span> speaks directly to this — {chapterConcept}.</> : <><span className="italic">Permission to Start</span> speaks directly to this — {chapterConcept}.</>}
+                {chapterTitle ? <><span className="font-medium" style={{ color: "oklch(0.74 0.14 72)" }}>{chapterTitle.split(":")[0]}</span> of <span className="italic">Permission to Start</span> speaks directly to this: {chapterConcept}.</> : <><span className="italic">Permission to Start</span> speaks directly to this: {chapterConcept}.</>}
               </p>
             </div>
           )}

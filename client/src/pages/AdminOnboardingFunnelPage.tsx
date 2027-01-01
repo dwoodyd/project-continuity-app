@@ -44,7 +44,7 @@ export default function AdminOnboardingFunnelPage() {
         </Button>
         <div>
           <h1 className="text-lg font-semibold">Onboarding Funnel</h1>
-          <p className="text-xs text-muted-foreground">Slide views by A/B variant — authenticated users only</p>
+          <p className="text-xs text-muted-foreground">Slide views by A/B variant: authenticated users only</p>
         </div>
       </div>
 

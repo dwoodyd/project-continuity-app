@@ -173,7 +173,7 @@ export function ShareEvidenceModal({
     navigator.clipboard
       .writeText(summaryLine)
       .then(() => notify.saved("Sentence copied to clipboard."))
-      .catch(() => notify.error("Copy failed — please try manually."));
+      .catch(() => notify.error("Copy failed. Please try manually."));
   };
 
   const handleDownload = () => {
@@ -265,7 +265,7 @@ export function ShareEvidenceModal({
             <Button
               size="sm"
               onClick={() => {
-                const text = encodeURIComponent(`${summaryLine}\n\n— via Continuary`);
+                const text = encodeURIComponent(`${summaryLine}\n\nvia Continuary`);
                 window.open(`https://x.com/intent/tweet?text=${text}`, "_blank", "noopener");
               }}
               className="flex-1 gap-1.5 bg-black hover:bg-zinc-800 text-white border-0"
@@ -286,7 +286,7 @@ export function ShareEvidenceModal({
           </div>
 
           <p className="text-xs text-muted-foreground/50 text-center">
-            1080×1080 image — ready for Instagram, Twitter, or LinkedIn.
+            1080×1080 image, ready for Instagram, Twitter, or LinkedIn.
           </p>
         </div>
       </DialogContent>

@@ -343,14 +343,14 @@ export default function FocusSessionsPage() {
       await refetchUpcomingBookings();
       notify.saved("Focus Session booked.");
     },
-    onError: (error) => notify.error(error.message || "Couldn’t book that session — try again."),
+    onError: (error) => notify.error(error.message || "Couldn’t book that session. Try again."),
   });
   const cancelBookingMutation = trpc.focusSessions.cancelBooking.useMutation({
     onSuccess: async () => {
       await refetchUpcomingBookings();
       notify.saved("Booked session cancelled.");
     },
-    onError: (error) => notify.error(error.message || "Couldn’t cancel that session — try again."),
+    onError: (error) => notify.error(error.message || "Couldn’t cancel that session. Try again."),
   });
 
   // ── Session state ─────────────────────────────────────────────────────────
@@ -668,7 +668,7 @@ export default function FocusSessionsPage() {
       setWrenMessage(openingLine);
       setTimeout(() => setWrenMessage(null), 5000);
     } catch (e) {
-      notify.error("Couldn't start the session — try again.");
+      notify.error("Couldn't start the session. Try again.");
     }
   }, [limitData, intention, durationMinutes, hardStop, startMutation, scheduleNextActivity, activeBookingId, refetchFocusResumePoint]);
 
@@ -787,7 +787,7 @@ export default function FocusSessionsPage() {
       setWrenActivity("weaving");
       setPhase("reveal");
     } catch (e) {
-      notify.error("Session couldn't be saved — try again.");
+      notify.error("Session couldn't be saved. Try again.");
     }
   }, [sessionId, whatMoved, closingNote, completeMutation, refetchArtifact]);
 
@@ -1474,7 +1474,7 @@ export default function FocusSessionsPage() {
                               {s.durationMinutes ?? 25} min
                             </span>
                             <span className="text-[10px] flex-1" style={{ color: "oklch(0.45 0.04 240)" }}>
-                              {s.whatMoved === "progress" ? "progress" : s.whatMoved === "thinking" ? "thinking" : s.whatMoved === "stuck" ? "scattered" : "—"}
+                              {s.whatMoved === "progress" ? "progress" : s.whatMoved === "thinking" ? "thinking" : s.whatMoved === "stuck" ? "scattered" : "–"}
                             </span>
                             {s.completedAt && (
                               <span className="text-[10px]" style={{ color: "oklch(0.32 0.03 240)" }}>
@@ -1631,7 +1631,7 @@ export default function FocusSessionsPage() {
                   <div className="flex flex-col gap-2 mb-4">
                     {([
                       { value: "progress", label: "Made progress", sub: "Productive session" },
-                      { value: "thinking", label: "Mostly thinking", sub: "Cognitive — equally valid" },
+                      { value: "thinking", label: "Mostly thinking", sub: "Cognitive: equally valid" },
                       { value: "stuck",    label: "Stuck or scattered", sub: "Showing up is the point" },
                     ] as const).map((opt) => (
                       <button
@@ -1723,7 +1723,7 @@ export default function FocusSessionsPage() {
                               : calibrationData.avgMultiplier > 1.2
                               ? `${Math.round(calibrationData.avgMultiplier * 100 - 100)}% longer than you estimate`
                               : "about as long as you estimate"
-                            : "—"}
+                            : "–"}
                         </span>.
                       </p>
                       {calibrationData.recentMultiplier !== null && (

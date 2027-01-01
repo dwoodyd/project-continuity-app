@@ -52,7 +52,7 @@ function CalendarEventStrip() {
     return (
       <div className="flex items-center gap-2 px-1 py-2">
         <Calendar className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-        <span className="text-xs text-muted-foreground">No calendar events this week — open schedule.</span>
+        <span className="text-xs text-muted-foreground">No calendar events this week: open schedule.</span>
       </div>
     );
   }
@@ -73,7 +73,7 @@ function CalendarEventStrip() {
             <div
               key={event.id}
               className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-border bg-muted/30 text-xs text-muted-foreground max-w-[200px]"
-              title={`${event.summary} — ${startLabel}`}
+              title={`${event.summary}: ${startLabel}`}
             >
               <span className="truncate">{event.summary}</span>
               <span className="shrink-0 opacity-60">{event.allDay ? "all day" : new Date(event.start).toLocaleString("en-US", { weekday: "short" })}</span>
@@ -214,7 +214,7 @@ export default function WeeklyCompassPage() {
           </div>
           <h1 className="text-[1.9rem] font-normal tracking-[-0.01em] text-foreground leading-tight font-brand"><GlossaryTerm name="weeklyCompass" /></h1>
           <p className="text-sm text-muted-foreground mt-1">
-            One clear direction for the week. Not a schedule — a compass.
+            One clear direction for the week. Not a schedule, a compass.
           </p>
         </div>
         <Button
@@ -457,16 +457,16 @@ export default function WeeklyCompassPage() {
                 <div className="space-y-1.5">
                   {primaryDiverges && (
                     <p className="text-xs text-amber-700 dark:text-amber-300">
-                      Today's primary: <strong>{todayPrimaryProject?.title ?? "Unknown"}</strong> — weekly primary: <strong>{primaryProject?.title ?? "Unknown"}</strong>
+                      Today's primary: <strong>{todayPrimaryProject?.title ?? "Unknown"}</strong>: weekly primary: <strong>{primaryProject?.title ?? "Unknown"}</strong>
                     </p>
                   )}
                   {secondaryDiverges && (
                     <p className="text-xs text-amber-700 dark:text-amber-300">
-                      Today's secondary: <strong>{todaySecondaryProject?.title ?? "Unknown"}</strong> — weekly secondary: <strong>{secondaryProject?.title ?? "Unknown"}</strong>
+                      Today's secondary: <strong>{todaySecondaryProject?.title ?? "Unknown"}</strong>: weekly secondary: <strong>{secondaryProject?.title ?? "Unknown"}</strong>
                     </p>
                   )}
                 </div>
-                <p className="text-[10px] text-amber-600/70 dark:text-amber-400/70 mt-2">This is fine — just worth noticing.</p>
+                <p className="text-[10px] text-amber-600/70 dark:text-amber-400/70 mt-2">This is fine, just worth noticing.</p>
               </div>
             );
           })()}
@@ -493,7 +493,7 @@ export default function WeeklyCompassPage() {
                 <div>
                   <p className="text-[10px] text-muted-foreground mb-1">Today's secondary</p>
                   <p className="text-sm font-medium text-foreground">
-                    {allProjects?.find((p) => p.id === todayPlan.secondaryProjectId)?.title ?? <span className="italic text-muted-foreground">—</span>}
+                    {allProjects?.find((p) => p.id === todayPlan.secondaryProjectId)?.title ?? <span className="italic text-muted-foreground">–</span>}
                   </p>
                 </div>
               </div>

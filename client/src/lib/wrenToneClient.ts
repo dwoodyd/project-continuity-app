@@ -43,7 +43,7 @@ export function buildWrenToneDirective(tone: WrenTone): string {
   const hasCustomisation =
     Math.abs(gd - 50) > 10 || Math.abs(bt - 50) > 10 ||
     Math.abs(ce - 50) > 10 || Math.abs(fc - 50) > 10 || mode !== "reflecting";
-  if (!hasCustomisation) return "Wren's default voice — warm, calm, and grounded.";
+  if (!hasCustomisation) return "Wren's default voice: warm, calm, and grounded.";
   const parts: string[] = [];
   if (gd < 40) parts.push("gentle and soft");
   else if (gd > 60) parts.push("direct and plainspoken");

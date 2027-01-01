@@ -59,11 +59,11 @@ export function CrisisSupportCard({ level, onDismiss, className }: CrisisSupport
         </p>
         {level === "elevated" ? (
           <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
-            That sounds really heavy. If it would help, there are people you can talk to any time — free, 24/7.
+            That sounds really heavy. If it would help, there are people you can talk to any time, free, 24/7.
           </p>
         ) : (
           <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
-            If you're in crisis or thinking about harming yourself, you can reach real support right now — free, 24/7.
+            If you're in crisis or thinking about harming yourself, you can reach real support right now, free, 24/7.
           </p>
         )}
       </div>

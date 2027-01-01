@@ -83,7 +83,7 @@ export const GLOSSARY: Record<string, { label: string; definition: string }> = {
   signalLine: {
     label: "Signal Line",
     definition:
-      "A brief status message you set each day to describe your current energy or context (e.g. 'Low energy — admin only'). Helps you and Continuary calibrate expectations.",
+      "A brief status message you set each day to describe your current energy or context (e.g. 'Low energy: admin only'). Helps you and Continuary calibrate expectations.",
   },
   compassItem: {
     label: "Compass Item",
@@ -93,7 +93,7 @@ export const GLOSSARY: Record<string, { label: string; definition: string }> = {
   amnesty: {
     label: "Amnesty",
     definition:
-      "Continuary's re-entry ritual for when you've been away. No guilt, no backlog review — just a gentle reset to get back on track.",
+      "Continuary's re-entry ritual for when you've been away. No guilt, no backlog review, just a gentle reset to get back on track.",
   },
   evidenceLog: {
     label: "Evidence Log",

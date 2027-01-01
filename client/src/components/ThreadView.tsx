@@ -39,7 +39,7 @@ export function ThreadView() {
     const activeDays = threadData.filter((d) => d.morning || d.midday || d.evening).length;
     if (activeDays >= 3) {
       notify.info("Your thread is taking shape", {
-          description: "You've returned a few times — your continuity is building.",
+          description: "You've returned a few times. Your continuity is building.",
           duration: 5000,
         });
       localStorage.setItem("thread_unlock_toast_shown", "1");

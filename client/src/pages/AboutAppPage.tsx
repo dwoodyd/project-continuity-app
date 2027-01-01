@@ -38,7 +38,7 @@ const SPACES = [
   {
     icon: Brain,
     name: "Today",
-    desc: "Your daily operating surface. Morning check-in, today's tasks, and the Next Best Step — all in one place.",
+    desc: "Your daily operating surface. Morning check-in, today's tasks, and the Next Best Step: all in one place.",
     color: "text-blue-400",
     bg: "bg-blue-400/10",
     border: "border-blue-400/20",
@@ -54,7 +54,7 @@ const SPACES = [
   {
     icon: DoorOpen,
     name: "Projects",
-    desc: "Every project has a Re-Entry Card that remembers exactly where you left off — open loops, context, and next step. Project Memory tracks every decision and movement.",
+    desc: "Every project has a Re-Entry Card that remembers exactly where you left off: open loops, context, and next step. Project Memory tracks every decision and movement.",
     color: "text-amber-400",
     bg: "bg-amber-400/10",
     border: "border-violet-400/20",
@@ -78,7 +78,7 @@ const SPACES = [
   {
     icon: BarChart3,
     name: "Intelligence",
-    desc: "Weekly pattern recognition. See your top distraction category and the time of day it peaks — then do something about it.",
+    desc: "Weekly pattern recognition. See your top distraction category and the time of day it peaks. Then do something about it.",
     color: "text-rose-400",
     bg: "bg-rose-400/10",
     border: "border-rose-400/20",
@@ -94,7 +94,7 @@ const SPACES = [
   {
     icon: Shield,
     name: "Evidence Log",
-    desc: "A private record of every time you kept going. Proof — for the days when starting feels impossible.",
+    desc: "A private record of every time you kept going. Proof, for the days when starting feels impossible.",
     color: "text-teal-400",
     bg: "bg-teal-400/10",
     border: "border-teal-400/20",
@@ -102,7 +102,7 @@ const SPACES = [
   {
     icon: Target,
     name: "Single Focus Mode",
-    desc: "Continuary's default lets you hold many threads at once. Single Focus Mode is the opposite — pick one focus area (learning Python, training for a marathon, writing a draft) and lock the dashboard to it for as long as you commit. When you're done, pick another, or return to your usual multi-project rhythm.",
+    desc: "Continuary's default lets you hold many threads at once. Single Focus Mode is the opposite: pick one focus area (learning Python, training for a marathon, writing a draft) and lock the dashboard to it for as long as you commit. When you're done, pick another, or return to your usual multi-project rhythm.",
     color: "text-violet-400",
     bg: "bg-violet-400/10",
     border: "border-violet-400/20",
@@ -110,7 +110,7 @@ const SPACES = [
   {
     icon: Trophy,
     name: "Focus Sessions",
-    desc: "When you're ready to work, Wren works with you. Reading, writing, weaving — alongside you, not watching you. Book ahead like an appointment, or start one whenever the moment hits. Pick 25, 50, or 90 minutes.",
+    desc: "When you're ready to work, Wren works with you. Reading, writing, weaving, alongside you, not watching you. Book ahead like an appointment, or start one whenever the moment hits. Pick 25, 50, or 90 minutes.",
     color: "text-amber-400",
     bg: "bg-amber-400/10",
     border: "border-amber-400/20",
@@ -119,7 +119,7 @@ const SPACES = [
 
 const PRINCIPLES = [
   "You don't need more time. You need a clearer next step.",
-  "Progress is held in evidence — one return and one action at a time.",
+  "Progress is held in evidence, one return and one action at a time.",
   "The work is never lost. It is waiting for you to come back.",
 ];
 
@@ -128,7 +128,7 @@ const WREN_TRAITS = [
   {
     icon: Heart,
     title: "She never judges a gap",
-    desc: "Whether you've been away for a day or a month, Wren greets you the same way — with warmth, not guilt. She holds your thread while you're gone.",
+    desc: "Whether you've been away for a day or a month, Wren greets you the same way, with warmth, not guilt. She holds your thread while you're gone.",
     clip: "greeting" as const,
     accent: "text-rose-400",
     accentBg: "bg-rose-400/10",
@@ -146,7 +146,7 @@ const WREN_TRAITS = [
   {
     icon: Eye,
     title: "She watches over your work",
-    desc: "Wren lives in your sidebar, quietly present on every page. She's not a chatbot — she's a companion. A reminder that someone is keeping watch.",
+    desc: "Wren lives in your sidebar, quietly present on every page. She's not a chatbot. She's a companion. A reminder that someone is keeping watch.",
     clip: "homeVideo" as const,
     accent: "text-amber-400",
     accentBg: "bg-amber-400/10",
@@ -155,7 +155,7 @@ const WREN_TRAITS = [
   {
     icon: MessageCircle,
     title: "She speaks to you directly",
-    desc: "During onboarding and key moments, Wren delivers lines to you personally — not instructions, but presence. She knows your name.",
+    desc: "During onboarding and key moments, Wren delivers lines to you personally, not instructions, but presence. She knows your name.",
     clip: "withLetters" as const,
     accent: "text-blue-400",
     accentBg: "bg-blue-400/10",
@@ -164,7 +164,7 @@ const WREN_TRAITS = [
   {
     icon: Moon,
     title: "She rests when you do",
-    desc: "When you're not active, Wren settles into a quiet loop — eyes soft, golden particles drifting. She's not waiting impatiently. She's just there.",
+    desc: "When you're not active, Wren settles into a quiet loop, eyes soft, golden particles drifting. She's not waiting impatiently. She's just there.",
     clip: "sleeping" as const,
     accent: "text-amber-400",
     accentBg: "bg-amber-400/10",
@@ -183,11 +183,11 @@ const WREN_TRAITS = [
 
 // Where Wren shows up across the app
 const WREN_APPEARANCES = [
-  { location: "Onboarding", desc: "She opens the experience and closes it — bookending your first day.", clip: "darkOpener" as const },
+  { location: "Onboarding", desc: "She opens the experience and closes it, bookending your first day.", clip: "darkOpener" as const },
   { location: "Sidebar", desc: "A quiet ambient loop in the footer. Always present, never intrusive.", clip: "homeVideo" as const },
   { location: "Check-in complete", desc: "A small celebration every time you close out your day.", clip: "celebrate" as const },
   { location: "Starting points", desc: "A quiet acknowledgement when you begin something meaningful.", clip: "celebration2" as const },
-  { location: "Knowledge Vault", desc: "She greets you at the empty state — an invitation, not a void.", clip: "journal" as const },
+  { location: "Knowledge Vault", desc: "She greets you at the empty state, an invitation, not a void.", clip: "journal" as const },
   { location: "Clarity Engine", desc: "She's focused and ready when you need to clear the noise.", clip: "tablet" as const },
   { location: "Focus Sessions", desc: "She's your co-working partner. She weaves during your session, checks in at the halfway point, and closes out with you.", clip: "homeVideo" as const },
 ];
@@ -230,7 +230,7 @@ export default function AboutAppPage() {
           <div className="flex flex-col items-center mb-6">
             <WrenPlayer clip="popsHead" size="hero" stage={false} feather fallbackStill="siliconeWatching" />
             <p className="text-xs font-medium mt-1" style={{ color: "oklch(0.72 0.10 65 / 0.7)" }}>
-              Wren — your Continuary companion
+              Wren: your Continuary companion
             </p>
           </div>
           <div
@@ -252,7 +252,7 @@ export default function AboutAppPage() {
           </h1>
           <p className="text-base text-white/60 leading-relaxed max-w-lg mx-auto">
             Continuary is a structured daily workspace built around one idea: continuity is the skill.
-            It collects evidence of your identity as someone who keeps going — even when starting feels impossible.
+            It collects evidence of your identity as someone who keeps going, even when starting feels impossible.
           </p>
         </div>
 
@@ -313,8 +313,8 @@ export default function AboutAppPage() {
               Your continuity companion
             </h2>
             <p className="text-sm text-white/60 leading-relaxed max-w-md mx-auto">
-              Wren is the bird who carries your thread. She's not an AI assistant, not a productivity bot —
-              she's a presence. A witness to your work. She shows up when it matters and stays quiet when you need space.
+              Wren is the bird who carries your thread. She's not an AI assistant, not a productivity bot.
+              She's a presence. A witness to your work. She shows up when it matters and stays quiet when you need space.
             </p>
           </div>
 
@@ -359,7 +359,7 @@ export default function AboutAppPage() {
                   <p className="text-xs text-white/55 italic">Wren notices, doesn't judge.</p>
                   <p className="text-xs text-white/55 italic">She remembers, doesn't measure.</p>
                   <p className="text-xs text-white/55 italic">She returns, doesn't rebuke.</p>
-                  <p className="text-xs text-white/55 italic">And when you're ready to work, she's there —<br />reading, writing, weaving — while you do.</p>
+                  <p className="text-xs text-white/55 italic">And when you're ready to work, she's there: <br />reading, writing, weaving, while you do.</p>
                 </div>
               </div>
             </div>
@@ -423,8 +423,8 @@ export default function AboutAppPage() {
           </p>
           <div className="grid sm:grid-cols-2 gap-3">
             {[
-              { name: "Re-Entry Card", desc: "Every project remembers where you left off — stopping point, open decision, next action. No cold starts." },
-              { name: "Thread Strength", desc: "A continuity metric that reflects how consistently you're showing up — not a streak, a signal." },
+              { name: "Re-Entry Card", desc: "Every project remembers where you left off: stopping point, open decision, next action. No cold starts." },
+              { name: "Thread Strength", desc: "A continuity metric that reflects how consistently you're showing up, not a streak, a signal." },
               { name: "Threshold Diagnosis", desc: "A 3-question diagnostic for when starting feels impossible. Identifies the real blocker and converts it to a first movable step." },
               { name: "Projects", desc: "A timeline of every decision, vault import, focus session, and milestone for each project. Nothing is lost." },
               { name: "Focus Sessions", desc: "A dedicated co-working space with Wren. Set your intention, choose 25, 50, or 90 minutes, and focus side-by-side. Wren checks in at the halfway mark and helps you close with a next step." },
@@ -446,9 +446,9 @@ export default function AboutAppPage() {
           </p>
           <ol className="space-y-3">
             {[
-              "Complete your morning check-in on Today — it takes 2 minutes.",
+              "Complete your morning check-in on Today. It takes 2 minutes.",
               "Add your active projects so the app can surface the right context.",
-              "Capture anything on your mind into the Knowledge Vault — don't filter it.",
+              "Capture anything on your mind into the Knowledge Vault. Don't filter it.",
               "Come back tomorrow. That's the whole practice.",
             ].map((step, i) => (
               <li key={i} className="flex items-start gap-3">
@@ -492,7 +492,7 @@ export default function AboutAppPage() {
             <ArrowRight className="w-5 h-5" />
           </Button>
           <p className="text-xs text-muted-foreground mt-3">
-            You won't see this screen again — but you can replay it from Settings.
+            You won't see this screen again, but you can replay it from Settings.
           </p>
         </div>
 

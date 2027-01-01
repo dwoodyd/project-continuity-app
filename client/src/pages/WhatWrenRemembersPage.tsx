@@ -36,7 +36,7 @@ export default function WhatWrenRemembersPage() {
       utils.settings.getMemorySnapshot.invalidate();
       notify.saved("Forgotten. Wren won't reference this anymore.");
     },
-    onError: () => notify.error("Couldn't forget — try again."),
+    onError: () => notify.error("Couldn't forget. Try again."),
   });
   const setPaused = trpc.settings.setWrenMemoryPaused.useMutation({
     onSuccess: () => {
@@ -71,7 +71,7 @@ export default function WhatWrenRemembersPage() {
         {/* Honesty note */}
         <div className="rounded-xl p-4 text-sm leading-relaxed space-y-1.5" style={{ background: "oklch(0.74 0.14 72 / 0.08)", border: "1px solid oklch(0.74 0.14 72 / 0.25)" }}>
           <p className="font-medium" style={{ color: "oklch(0.74 0.14 72)" }}>Wren is a companion, not a clinician.</p>
-          <p className="text-muted-foreground text-xs">She uses your data to give you grounded, personalised support — not to diagnose, treat, or predict. Your notes are never used to train AI models. You can pause or clear her memory at any time.</p>
+          <p className="text-muted-foreground text-xs">She uses your data to give you grounded, personalised support, not to diagnose, treat, or predict. Your notes are never used to train AI models. You can pause or clear her memory at any time.</p>
         </div>
 
         {/* Memory pause toggle */}
@@ -139,7 +139,7 @@ export default function WhatWrenRemembersPage() {
               <div className="rounded-xl p-4 flex items-center gap-3" style={{ background: "var(--card)", border: "1px solid var(--border)" }}>
                 <span className="text-lg">📖</span>
                 <div>
-                  <p className="text-sm font-semibold text-foreground">Permission to Start — Chapter {snapshot.readingBridgeChapter}</p>
+                  <p className="text-sm font-semibold text-foreground">Permission to Start: Chapter {snapshot.readingBridgeChapter}</p>
                   <p className="text-xs text-muted-foreground">Wren quietly references this chapter when relevant</p>
                 </div>
               </div>
@@ -154,7 +154,7 @@ export default function WhatWrenRemembersPage() {
                     <div key={m.date} className="space-y-1">
                       <div className="flex items-center justify-between">
                         <span className="text-xs text-muted-foreground">{m.date}</span>
-                        {m.note && <span className="text-xs text-muted-foreground truncate max-w-[60%] text-right">— {m.note}</span>}
+                        {m.note && <span className="text-xs text-muted-foreground truncate max-w-[60%] text-right"> {m.note}</span>}
                       </div>
                       <ScoreBar score={m.score} />
                     </div>

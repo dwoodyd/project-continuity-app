@@ -244,6 +244,77 @@ describe.runIf(enabled)("Continuary real service/routes on empty isolated MySQL"
       expect((await db.select().from(identities))[0].canonicalUserId).toBe(original.id);
     } finally { token.mockRestore(); identity.mockRestore(); }
   });
+  it.each([true, false])("unknown Manus identity cannot create through fresh linking or direct callback (email enabled=%s)", async emailEnabled => {
+    await service.setEmailEnabled(emailEnabled);
+    const original = await member("unknown-guard-original", "shared@example.invalid");
+    const before = await db.select().from(users);
+    const token = vi.spyOn(sdk, "exchangeCodeForToken").mockResolvedValue({ accessToken: "external-provider-test" } as any);
+    const identity = vi.spyOn(sdk, "getUserInfo").mockResolvedValue({ openId: "unknown-provider-identity", name: "Unknown", email: original.email, loginMethod: "manus" } as any);
+    try {
+      const start = await fetch(`${base}/api/continuary-auth/manus/start?returnTo=${encodeURIComponent("/sign-in?link=1&returnTo=%2Fsettings")}`, { redirect: "manual" });
+      const state = new URL(start.headers.get("location")!).searchParams.get("state")!;
+      const cookie = start.headers.getSetCookie().map(c => c.split(";")[0]).join("; ");
+      for (const headers of [{ cookie }, {}]) {
+        const callback = await fetch(`${base}/api/oauth/callback?code=external-test&state=${encodeURIComponent(state)}`, { headers, redirect: "manual" });
+        expect(callback.headers.get("location")).toBe("/sign-in?auth_error=original_account");
+        expect(callback.headers.getSetCookie().join(";")).not.toMatch(/app_session_id=|continuary_manus_link_proof=/);
+        expect(await db.select().from(users)).toEqual(before);
+        expect(await db.select().from(authUsers)).toHaveLength(0);
+        expect(await db.select().from(identities)).toHaveLength(0);
+        expect(await db.select().from(sessions)).toHaveLength(0);
+        expect(await pool.query("SELECT * FROM founding_seat_capacity").then(([rows]) => rows)).toHaveLength(0);
+      }
+    } finally { token.mockRestore(); identity.mockRestore(); }
+  });
+  it("fresh and legacy existing-member callbacks preserve all six canonical fields, blank names, email-off sessions and native MCP return", async () => {
+    const original = await member("exact-original", " original@example.invalid ", "");
+    await db.update(users).set({ paypalSubscriptionId: "SYNTHETIC-LOCKED", foundingRateLocked: true }).where(eq(users.id, original.id));
+    const protectedFields = (row: typeof users.$inferSelect) => Object.fromEntries(["id", "openId", "name", "email", "paypalSubscriptionId", "foundingRateLocked"].map(key => [key, row[key as keyof typeof row]]));
+    const before = protectedFields((await db.select().from(users))[0]);
+    const token = vi.spyOn(sdk, "exchangeCodeForToken").mockResolvedValue({ accessToken: "external-provider-test" } as any);
+    const identity = vi.spyOn(sdk, "getUserInfo").mockResolvedValue({ openId: original.openId, name: "Different provider name", email: "different@example.invalid", loginMethod: "manus" } as any);
+    try {
+      for (const emailEnabled of [true, false]) {
+        await service.setEmailEnabled(emailEnabled);
+        const start = await fetch(`${base}/api/continuary-auth/manus/start?returnTo=${encodeURIComponent("/sign-in?link=1&returnTo=%2Fsettings")}`, { redirect: "manual" });
+        const state = new URL(start.headers.get("location")!).searchParams.get("state")!;
+        const cookie = start.headers.getSetCookie().map(c => c.split(";")[0]).join("; ");
+        const fresh = await fetch(`${base}/api/oauth/callback?code=external-test&state=${encodeURIComponent(state)}`, { headers: { cookie }, redirect: "manual" });
+        expect(fresh.headers.get("location")).toBe("/sign-in?link=1&returnTo=%2Fsettings");
+        expect(fresh.headers.getSetCookie().join(";")).toContain(MANUS_PROOF_COOKIE);
+        expect(protectedFields((await db.select().from(users))[0])).toEqual(before);
+        const freshCookies = fresh.headers.getSetCookie().map(c => c.split(";")[0]).join("; ");
+        const authenticated = await sdk.authenticateRequest({ ...req(freshCookies), path: "/api/trpc/auth.me" } as Request);
+        expect(authenticated.id).toBe(original.id);
+        const native = await fetch(`${base}/api/oauth/callback?code=external-test&state=${encodeURIComponent(Buffer.from(`${base}/api/oauth/callback`).toString("base64"))}`, { headers: { cookie: "continuary_mcp_authorization=synthetic-native-request" }, redirect: "manual" });
+        expect(native.headers.get("location")).toBe("/oauth/authorize/continue");
+        expect(native.headers.getSetCookie().join(";")).toContain("app_session_id=");
+        expect(native.headers.getSetCookie().join(";")).not.toContain(MANUS_PROOF_COOKIE);
+        expect(protectedFields((await db.select().from(users))[0])).toEqual(before);
+      }
+    } finally { token.mockRestore(); identity.mockRestore(); }
+  });
+  it("generic validation, transport and unexpected route errors mention no outside provider", async () => {
+    const bad = await service.send(req(), response().res, { email: "bad@example.invalid", intent: "sign-in" });
+    expect(bad.status).toBe("blocked");
+    expect(bad.message).not.toMatch(/manus|google/i);
+    const failingTransport = createContinuaryAuthService({ database: async () => db, sendCode: async () => { throw new Error("external-only synthetic failure"); } });
+    const failed = await failingTransport.send(req(), response().res, { email: "transport@example.invalid", intent: "sign-in", alreadyMember: false });
+    expect(failed.status).toBe("blocked");
+    expect(failed.message).not.toMatch(/manus|google/i);
+    const sendFailure = vi.spyOn(service, "send").mockRejectedValue(new Error("synthetic route failure"));
+    try {
+      const route = await fetch(`${base}/api/continuary-auth/send-code`, { method: "POST", headers: { "content-type": "application/json", origin: base }, body: JSON.stringify({ email: "route@example.invalid", intent: "sign-in", alreadyMember: false }) });
+      expect(route.status).toBe(503);
+      expect((await route.json()).message).not.toMatch(/manus|google/i);
+      for (const path of ["google/start", "google/callback"]) {
+        const google = await fetch(`${base}/api/continuary-auth/${path}`);
+        expect(google.status).toBe(403);
+        expect((await google.json()).message).not.toMatch(/manus|google/i);
+      }
+    } finally { sendFailure.mockRestore(); }
+    expect(await db.select().from(users)).toHaveLength(0);
+  });
   it("SDK resolves new canonical session before missing Manus cookie, and logout revokes library session", async () => {
     const flow = await send("sdk@example.invalid");
     const done = await verify(flow);

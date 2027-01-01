@@ -46,7 +46,7 @@ export function VoiceDictationButton({
         onTranscript(data.transcript);
         notify.saved("Transcribed", { description: "Voice note added to field." });
       } else {
-        notify.info("Nothing heard", { description: "No speech detected — try again." });
+        notify.info("Nothing heard", { description: "No speech detected. Try again." });
       }
       setState("idle");
       setSeconds(0);
@@ -134,7 +134,7 @@ export function VoiceDictationButton({
       const sizeMB = blob.size / (1024 * 1024);
       if (sizeMB > 12) {
         notify.error("Recording too long", {
-          description: `${sizeMB.toFixed(1)} MB — please keep recordings under ~90 seconds.`,
+          description: `${sizeMB.toFixed(1)} MB. Please keep recordings under ~90 seconds.`,
         });
         setState("idle");
         setSeconds(0);
@@ -199,7 +199,7 @@ export function VoiceDictationButton({
         isProcessing
           ? "Transcribing…"
           : isRecording
-          ? `Recording — ${formatTime(seconds)} (tap to stop)`
+          ? `Recording: ${formatTime(seconds)} (tap to stop)`
           : "Tap to dictate"
       }
       aria-label={

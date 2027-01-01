@@ -6,7 +6,7 @@ export default function TermsPage() {
     <main id="main-content" className="min-h-screen bg-background text-foreground">
       <PageMeta
         title="Terms of Service"
-        description="Continuary's terms of service — what you can expect from us and what we ask of you."
+        description="Continuary's terms of service: what you can expect from us and what we ask of you."
         path="/terms"
       />
       <div className="max-w-2xl mx-auto px-6 py-12">
@@ -65,7 +65,7 @@ export default function TermsPage() {
           <div>
             <h2 className="text-base font-semibold mb-2">5. Your content</h2>
             <p>
-              You retain ownership of all content you create in Continuary — your projects,
+              You retain ownership of all content you create in Continuary: your projects,
               notes, check-ins, and vault items. By using the service, you grant us a limited
               licence to store and process your content solely to provide the service to you.
               We do not sell, share, or use your content for advertising.

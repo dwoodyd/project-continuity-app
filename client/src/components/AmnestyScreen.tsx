@@ -151,7 +151,7 @@ export default function AmnestyScreen({ gapHours, onComplete }: AmnestyScreenPro
                 onClick={() => { cancelAuto(); onComplete(); }}
                 className="w-full text-xs text-muted-foreground hover:text-foreground transition-colors py-2"
               >
-                I know where I am — take me in
+                I know where I am. Take me in
               </button>
             </div>
           </div>
@@ -214,7 +214,7 @@ export default function AmnestyScreen({ gapHours, onComplete }: AmnestyScreenPro
                         >
                           {p.title}
                           {p.nextStep && (
-                            <span className="ml-1 opacity-50">— {p.nextStep.slice(0, 30)}{p.nextStep.length > 30 ? "…" : ""}</span>
+                            <span className="ml-1 opacity-50">: {p.nextStep.slice(0, 30)}{p.nextStep.length > 30 ? "…" : ""}</span>
                           )}
                         </button>
                         <button
@@ -260,7 +260,7 @@ export default function AmnestyScreen({ gapHours, onComplete }: AmnestyScreenPro
                   onClick={onComplete}
                   className="w-full text-xs text-muted-foreground hover:text-foreground transition-colors py-2"
                 >
-                  Skip — take me to Today
+                  Skip: take me to Today
                 </button>
               </div>
             </div>

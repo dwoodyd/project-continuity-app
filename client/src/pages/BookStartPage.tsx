@@ -54,7 +54,7 @@ export default function BookStartPage() {
     <main id="main-content" className="min-h-screen px-4 py-8 text-[#2A2D28] sm:px-6" style={{ background: "#F4F5F2" }}>
       <PageMeta
         title="Permission to Start Exercise"
-        description="Try one Permission to Start exercise—no Continuary account required. Your draft stays on this device until you decide it is worth keeping."
+        description="Try one Permission to Start exercise. No Continuary account required. Your draft stays on this device until you decide it is worth keeping."
         path="/start"
       />
       <div className="mx-auto max-w-2xl">
@@ -73,7 +73,7 @@ export default function BookStartPage() {
                 This first exercise does not need an account. Write one honest line. It stays on this device until you decide it is worth keeping.
               </p>
               <p className="mt-3 text-sm text-[#6B6F68]">
-                Permission to Start is now available —{" "}
+                Permission to Start is now available: {" "}
                 <a href="https://www.soulengineer.online/books" target="_blank" rel="noopener noreferrer" className="font-medium text-[#D89218] underline underline-offset-2">get the digital edition</a>
                 {" "}or{" "}
                 <a href="https://a.co/d/0bvqj6jD" target="_blank" rel="noopener noreferrer" className="font-medium text-[#D89218] underline underline-offset-2">the paperback</a>.
@@ -94,7 +94,7 @@ export default function BookStartPage() {
           {bookCode.trim().length >= 4 && (
             <p className="mt-2 flex items-start gap-1.5 text-sm text-[#D89218]">
               <Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>Reader code noted — welcome. Your draft will carry this when you take it with you.</span>
+              <span>Reader code noted. Welcome. Your draft will carry this when you take it with you.</span>
             </p>
           )}
           <label htmlFor="book-start-entry" className="block text-sm font-semibold text-[#2A2D28]">Your draft</label>

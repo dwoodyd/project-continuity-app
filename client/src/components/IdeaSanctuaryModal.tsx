@@ -40,7 +40,7 @@ export default function IdeaSanctuaryModal({
       setContent("");
       onClose();
     },
-    onError: () => notify.error("Couldn't save — try again."),
+    onError: () => notify.error("Couldn't save. Try again."),
   });
 
   const captureIdea = trpc.ai.captureIdea.useMutation({
@@ -77,7 +77,7 @@ export default function IdeaSanctuaryModal({
     onSuccess: (data) => {
       setContent((prev) => (prev ? prev + "\n" + data.transcript : data.transcript));
     },
-    onError: () => notify.error("Couldn't transcribe — try again."),
+    onError: () => notify.error("Couldn't transcribe. Try again."),
   });
 
   // Track online/offline status
@@ -221,7 +221,7 @@ export default function IdeaSanctuaryModal({
           </div>
           {queuedCount > 0 && !isOffline && (
             <p className="text-xs text-muted-foreground mt-1">
-              {queuedCount} idea{queuedCount > 1 ? "s" : ""} queued offline — syncing now.
+              {queuedCount} idea{queuedCount > 1 ? "s" : ""} queued offline. Syncing now.
             </p>
           )}
         </DialogHeader>

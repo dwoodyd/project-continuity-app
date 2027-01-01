@@ -20,7 +20,7 @@ const STEPS = [
   {
     id: "present",
     question: "What feels most present right now?",
-    hint: "A worry, a project, a feeling — whatever is loudest.",
+    hint: "A worry, a project, a feeling, whatever is loudest.",
     placeholder: "What's taking up space in your mind…",
   },
   {

@@ -445,7 +445,7 @@ function MorningCheckIn({ onComplete, localDate: localDateProp }: { onComplete: 
       }
       onComplete(data.checkInId);
     },
-    onError: () => notify.error("Your check-in didn't save — tap to retry.", {
+    onError: () => notify.error("Your check-in didn't save. Tap to retry.", {
       description: "Your answers are still here.",
       action: {
         label: "Tap to retry",
@@ -631,7 +631,7 @@ function MiddayCheckIn({ onComplete, localDate }: { onComplete: (checkInId: numb
       notify.saved("Held.", { description: data.response ?? "The thread holds." });
       onComplete(data.checkInId);
     },
-    onError: () => notify.error("Your check-in didn't save — tap to retry.", {
+    onError: () => notify.error("Your check-in didn't save. Tap to retry.", {
       description: "Your answers are still here.",
       action: {
         label: "Tap to retry",
@@ -729,14 +729,14 @@ function MiddayCheckIn({ onComplete, localDate }: { onComplete: (checkInId: numb
             ))}
           </div>
           {hungerLevel === "slightly_hungry" && (
-            <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">💡 Slight hunger can sharpen focus — ride the window.</p>
+            <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">💡 Slight hunger can sharpen focus. Ride the window.</p>
           )}
         </div>
       </div>
       <Button
         onClick={() => {
           if (!workedOn.trim() || wasOnPlan === null) {
-            notify.error("Two things needed — what moved, and was it on plan.");
+            notify.error("Two things needed: what moved, and was it on plan.");
             return;
           }
           // Fire-and-forget distraction classification if interruptions were noted
@@ -769,7 +769,7 @@ function WrenHandoffCard({ tasks: initialTasks, localDate }: { tasks: Array<{ id
   const [editingTitle, setEditingTitle] = React.useState("");
   const editTomorrowTask = trpc.dailyPlan.editTomorrowTask.useMutation({
     onSuccess: () => notify.saved("Updated."),
-    onError: () => notify.error("Couldn't save — try again."),
+    onError: () => notify.error("Couldn't save. Try again."),
   });
   const handleEditStart = (id: string, title: string) => {
     setEditingId(id);
@@ -791,7 +791,7 @@ function WrenHandoffCard({ tasks: initialTasks, localDate }: { tasks: Array<{ id
         notify.saved("Added for tomorrow.", { description: "It'll be waiting in your handoff." });
       }
     },
-    onError: () => notify.error("Couldn't add — try again."),
+    onError: () => notify.error("Couldn't add. Try again."),
   });
   const handleAdd = () => {
     const title = newTitle.trim();
@@ -956,7 +956,7 @@ function EveningCheckIn({ onComplete, localDate }: { onComplete: (checkInId: num
   const utils = trpc.useUtils();
   const retryRequestRef = useRef<EveningCheckInInput | null>(null);
   const submit = trpc.checkIns.submitEvening.useMutation();
-  const showSaveError = () => notify.error("We couldn't confirm your evening close — tap to retry.", {
+  const showSaveError = () => notify.error("We couldn't confirm your evening close. Tap to retry.", {
     description: "Your answers are still here. Nothing is marked complete until the saved record is read back.",
     action: {
       label: "Tap to retry",
@@ -996,7 +996,7 @@ function EveningCheckIn({ onComplete, localDate }: { onComplete: (checkInId: num
   const classifyDistraction = trpc.intelligence.classifyAndSaveDistraction.useMutation();
   const handleSubmit = async () => {
     if (!whatMoved.trim() || !tomorrowFirst.trim()) {
-      notify.error("Two things needed — what moved, and what goes first tomorrow.");
+      notify.error("Two things needed: what moved, and what goes first tomorrow.");
       return;
     }
     const saved = await submitCheckIn({ whatMoved, whatRemains, whatLearned, tomorrowFirst, tomorrowTasks, localDate });
@@ -1158,7 +1158,7 @@ function ReEntryCard({ projectId, projectTitle, onDismiss }: { projectId: number
       const result = await generate.mutateAsync({ projectId });
       setCard(result);
     } catch {
-      notify.error("Couldn't build your re-entry card — try again.");
+      notify.error("Couldn't build your re-entry card. Try again.");
     } finally {
       setLoading(false);
     }
@@ -1193,12 +1193,12 @@ function ReEntryCard({ projectId, projectTitle, onDismiss }: { projectId: number
     <div className="p-4 rounded-xl bg-card border border-foreground/10 space-y-3">
       <div className="flex items-center gap-2">
         <RotateCcw className="w-4 h-4 text-muted-foreground" />
-        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">Re-entry — {projectTitle}</p>
+        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">Re-entry: {projectTitle}</p>
       </div>
       {card.isFirstSession ? (
         <div className="space-y-2">
           <p className="text-sm text-foreground">This is your first session on this project.</p>
-          <p className="text-sm text-muted-foreground">No history yet — the next step below is your starting point.</p>
+          <p className="text-sm text-muted-foreground">No history yet. The next step below is your starting point.</p>
         </div>
       ) : !card.isReturning ? (
         // Recent session (< 24h) — show brief context only
@@ -1687,7 +1687,7 @@ export default function Home() {
       delete undoTimers.current[variables.taskId];
       setPendingUndoTaskIds((prev) => { const next = new Set(prev); next.delete(variables.taskId); return next; });
       setOptimisticDone((prev) => { const next = { ...prev }; delete next[variables.taskId]; return next; });
-      notify.error("That completion didn't save — tap to retry.", {
+      notify.error("That completion didn't save. Tap to retry.", {
         description: "The task is still open.",
         action: { label: "Tap to retry", onClick: () => completeTaskMutation.mutate(variables) },
       });
@@ -1700,34 +1700,34 @@ export default function Home() {
     },
     onError: (_error, variables) => {
       setOptimisticDone((prev) => ({ ...prev, [variables.taskId]: true }));
-      notify.error("That change didn't save — tap to retry.", {
+      notify.error("That change didn't save. Tap to retry.", {
         action: { label: "Tap to retry", onClick: () => uncompleteTaskMutation.mutate(variables) },
       });
     },
   });
   const addTaskMutation = trpc.checkIns.addTask.useMutation({
     onSuccess: () => refetchPlan(),
-    onError: (_error, variables) => notify.error("That task didn't save — tap to retry.", {
+    onError: (_error, variables) => notify.error("That task didn't save. Tap to retry.", {
       description: "Your words are still ready to send.",
       action: { label: "Tap to retry", onClick: () => addTaskMutation.mutate(variables) },
     }),
   });
   const editTaskMutation = trpc.checkIns.editTask.useMutation({
     onSuccess: () => refetchPlan(),
-    onError: (_error, variables) => notify.error("That edit didn't save — tap to retry.", {
+    onError: (_error, variables) => notify.error("That edit didn't save. Tap to retry.", {
       action: { label: "Tap to retry", onClick: () => editTaskMutation.mutate(variables) },
     }),
   });
   const removeTaskMutation = trpc.checkIns.removeTask.useMutation({
     onSuccess: () => refetchPlan(),
-    onError: (_error, variables) => notify.error("That removal didn't save — tap to retry.", {
+    onError: (_error, variables) => notify.error("That removal didn't save. Tap to retry.", {
       action: { label: "Tap to retry", onClick: () => removeTaskMutation.mutate(variables) },
     }),
   });
   const pushToTomorrowMutation = trpc.checkIns.pushTaskToTomorrow.useMutation({
     onSuccess: (result, variables) => {
       if (!result.success) {
-        notify.error("That move didn't save — tap to retry.", {
+        notify.error("That move didn't save. Tap to retry.", {
           action: { label: "Tap to retry", onClick: () => pushToTomorrowMutation.mutate(variables) },
         });
         return;
@@ -1735,7 +1735,7 @@ export default function Home() {
       refetchPlan();
       notify.saved("Moved to tomorrow.", { description: "It'll be there when you're ready." });
     },
-    onError: (_error, variables) => notify.error("That move didn't save — tap to retry.", {
+    onError: (_error, variables) => notify.error("That move didn't save. Tap to retry.", {
       action: { label: "Tap to retry", onClick: () => pushToTomorrowMutation.mutate(variables) },
     }),
   });
@@ -2273,7 +2273,7 @@ export default function Home() {
           >
           {lastWrittenLine && !activeThreadLock && (
             <p className="max-w-xl border-l-2 border-[#F3BF68]/70 pl-3 text-sm leading-6 text-[#FFF8EC]/90">
-              You left yourself a note. It is waiting in Scratch Pad when you are ready—one small next step is enough.
+              You left yourself a note. It is waiting in Scratch Pad when you are ready. One small next step is enough.
             </p>
           )}
           <button
@@ -2358,7 +2358,7 @@ export default function Home() {
               >
                 Product Hunt
               </a>
-              {" "}— an upvote means a great deal.
+              {" "}. An upvote means a great deal.
             </p>
           </div>
           <button
@@ -2573,7 +2573,7 @@ export default function Home() {
               <AlertTriangle className="w-3.5 h-3.5 text-red-500" />
               <p className="text-xs font-semibold text-red-700 dark:text-red-300 uppercase tracking-widest">Blocker detected</p>
             </div>
-            <p className="text-sm text-red-700 dark:text-red-300">{blockedProject.title} — {blockedProject.nextStep}</p>
+            <p className="text-sm text-red-700 dark:text-red-300">{blockedProject.title}: {blockedProject.nextStep}</p>
           </div>
         );
       })()}
@@ -2587,7 +2587,7 @@ export default function Home() {
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium mb-0.5 text-foreground">Ground Mode available</p>
               <p className="text-xs leading-relaxed text-muted-foreground">
-                Your recent notes have some spiral signals. Ground Mode strips the AI back to facts only — no warmth, no framing, just what's observable and one next action.
+                Your recent notes have some spiral signals. Ground Mode strips the AI back to facts only: no warmth, no framing, just what's observable and one next action.
               </p>
               <div className="flex items-center gap-3 mt-2.5">
                 <button
@@ -2808,7 +2808,7 @@ export default function Home() {
             type="midday"
             icon={Zap}
             label="Midday pulse"
-            timeHint="Alignment pulse — on plan?"
+            timeHint="Alignment pulse: on plan?"
             completed={middayDone}
             active={activePeriod === "midday" && !middayDone}
             open={activeCheckIn === "midday"}
@@ -2913,7 +2913,7 @@ export default function Home() {
                 Something is at the door.
               </p>
               <p className="text-sm text-muted-foreground mt-0.5">
-                &ldquo;{mostStuck.title}&rdquo; has been carried {getCarryoverCount(mostStuck)} time{getCarryoverCount(mostStuck) !== 1 ? 's' : ''}. That's not a discipline problem — it's a threshold pattern. Let's find out what's actually in the way.
+                &ldquo;{mostStuck.title}&rdquo; has been carried {getCarryoverCount(mostStuck)} time{getCarryoverCount(mostStuck) !== 1 ? 's' : ''}. That's not a discipline problem. It's a threshold pattern. Let's find out what's actually in the way.
               </p>
               <div className="mt-2.5 flex items-center gap-3 flex-wrap">
                 <button
@@ -3492,8 +3492,8 @@ export default function Home() {
                     </button>
                   </TooltipTrigger>
                   <TooltipContent side="top" className="max-w-[240px] text-xs leading-relaxed space-y-2 p-3">
-                    <p><strong>🎯 Doing Mode</strong> — Make and move. Use this when you know exactly what to do and just need to get it done.</p>
-                    <p><strong>🌿 Being Mode</strong> — Rest and notice. Use this when you need to step back, restore, or simply be present without a task agenda.</p>
+                    <p><strong>🎯 Doing Mode</strong>: Make and move. Use this when you know exactly what to do and just need to get it done.</p>
+                    <p><strong>🌿 Being Mode</strong>: Rest and notice. Use this when you need to step back, restore, or simply be present without a task agenda.</p>
                     <p className="text-muted-foreground/60">Toggle this to match your mental state right now. Focus Mode (the ⚡ button in the sidebar) is a separate distraction-free timer session.</p>
                   </TooltipContent>
                 </Tooltip>
@@ -3534,7 +3534,7 @@ export default function Home() {
             <div className="flex-1 min-w-0">
               <p className="text-sm font-semibold text-foreground mb-1">Stay in rhythm with reminders</p>
               <p className="text-sm text-muted-foreground leading-relaxed">
-                Continuary can nudge you at morning, midday, and evening — so you never lose the thread of your day.
+                Continuary can nudge you at morning, midday, and evening, so you never lose the thread of your day.
               </p>
               <div className="flex items-center gap-3 mt-4">
                 <Button

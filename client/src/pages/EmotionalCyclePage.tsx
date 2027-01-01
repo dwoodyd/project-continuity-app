@@ -61,7 +61,7 @@ function CycleChart({ data }: { data: { date: string; score: number }[] }) {
   if (data.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-16 gap-3" style={{ color: "rgba(255,255,255,0.3)" }}>
-        <span className="text-sm">No data yet — log your first mood below.</span>
+        <span className="text-sm">No data yet. Log your first mood below.</span>
       </div>
     );
   }
@@ -132,7 +132,7 @@ function CycleChart({ data }: { data: { date: string; score: number }[] }) {
               strokeWidth={1}
             />
             <text x={Math.min(tooltip.x - 36, W - 90) + 40} y={tooltip.y - 30} textAnchor="middle" fontSize={10} fill="rgba(255,255,255,0.6)">{formatDate(tooltip.date)}</text>
-            <text x={Math.min(tooltip.x - 36, W - 90) + 40} y={tooltip.y - 16} textAnchor="middle" fontSize={12} fontWeight="600" fill={phaseColor(tooltip.score)}>{tooltip.score} — {phaseLabel(tooltip.score)}</text>
+            <text x={Math.min(tooltip.x - 36, W - 90) + 40} y={tooltip.y - 16} textAnchor="middle" fontSize={12} fontWeight="600" fill={phaseColor(tooltip.score)}>{tooltip.score}: {phaseLabel(tooltip.score)}</text>
           </g>
         )}
       </svg>
@@ -201,7 +201,7 @@ export default function EmotionalCyclePage() {
       historyQuery.refetch();
       cycleQuery.refetch();
     },
-    onError: () => notify.error("Couldn't save — try again."),
+    onError: () => notify.error("Couldn't save. Try again."),
   });
 
   // Pre-fill from today's existing log
@@ -251,8 +251,8 @@ export default function EmotionalCyclePage() {
         {/* Info panel */}
         {showInfo && (
           <div className="rounded-xl p-4 text-sm leading-relaxed space-y-2 bg-card border border-border text-muted-foreground">
-            <p><strong className="text-foreground">What is this?</strong> Research by Professor Rex Hersey (University of Pennsylvania) found that human emotional cycles average about 5 weeks — from a peak of elation down to a trough of worry and back up again.</p>
-            <p>By logging your mood daily, you'll start to see your personal rhythm. After a few months you can predict your next high and low with surprising accuracy — and plan your work accordingly.</p>
+            <p><strong className="text-foreground">What is this?</strong> Research by Professor Rex Hersey (University of Pennsylvania) found that human emotional cycles average about 5 weeks, from a peak of elation down to a trough of worry and back up again.</p>
+            <p>By logging your mood daily, you'll start to see your personal rhythm. After a few months you can predict your next high and low with surprising accuracy, and plan your work accordingly.</p>
             <p><strong className="text-foreground">Scale:</strong> 1 = deep worry / 10 = peak elation. 4–6 is neutral territory.</p>
           </div>
         )}
@@ -297,7 +297,7 @@ export default function EmotionalCyclePage() {
         {/* Chart */}
         <div className="rounded-2xl p-4 space-y-3 bg-card border border-border">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-foreground">Your Cycle — Last 90 Days</h2>
+            <h2 className="text-sm font-semibold text-foreground">Your Cycle: Last 90 Days</h2>
             <span className="text-xs text-muted-foreground">{history.length} entries</span>
           </div>
           <CycleChart data={history} />
@@ -310,7 +310,7 @@ export default function EmotionalCyclePage() {
               {alreadyLogged ? "Update today's mood" : "Log today's mood"}
             </h2>
             {alreadyLogged && score && (
-              <span className="text-xs" style={{ color: phaseColor(score) }}>{score} — {phaseLabel(score)}</span>
+              <span className="text-xs" style={{ color: phaseColor(score) }}>{score}: {phaseLabel(score)}</span>
             )}
           </div>
 
@@ -322,7 +322,7 @@ export default function EmotionalCyclePage() {
           <textarea
             value={note}
             onChange={e => setNote(e.target.value)}
-            placeholder="Optional note — what's shaping today's mood? (private)"
+            placeholder="Optional note: what's shaping today's mood? (private)"
             rows={2}
             className="w-full rounded-xl px-3 py-2.5 text-sm resize-none bg-transparent border border-border text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
           />
@@ -366,7 +366,7 @@ export default function EmotionalCyclePage() {
                   </div>
                   <span className="text-xs font-semibold" style={{ color: phaseColor(entry.score) }}>{entry.score}</span>
                   <span className="text-xs text-muted-foreground">{phaseLabel(entry.score)}</span>
-                  {entry.note && <span className="text-xs text-muted-foreground truncate flex-1">— {entry.note}</span>}
+                  {entry.note && <span className="text-xs text-muted-foreground truncate flex-1"> {entry.note}</span>}
                 </div>
               ))}
             </div>

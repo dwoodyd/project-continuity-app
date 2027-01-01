@@ -41,7 +41,7 @@ export default function AdminApplicationsPage() {
       notify.saved(
         data.emailSent
           ? `Approved! Invite code ${data.code} sent via email.`
-          : `Approved with code ${data.code} — but email failed to send. Copy the code manually.`,
+          : `Approved with code ${data.code}. But email failed to send. Copy the code manually.`,
         { duration: 8000 }
       );
       setConfirmApprove(null);

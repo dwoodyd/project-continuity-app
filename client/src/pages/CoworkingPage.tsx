@@ -470,7 +470,7 @@ export default function CoworkingPage() {
                     <div className="flex items-center gap-1.5 shrink-0">
                       <span className={`h-2 w-2 rounded-full ${statusColor(s.status as ParticipantStatus)}`} />
                       <span className="text-xs text-muted-foreground">
-                        {s.durationMinutes != null ? `${s.durationMinutes}m` : "—"}
+                        {s.durationMinutes != null ? `${s.durationMinutes}m` : "–"}
                       </span>
                     </div>
                   </div>
@@ -501,7 +501,7 @@ export default function CoworkingPage() {
             What is body doubling?
           </p>
           <p className="text-sm text-muted-foreground leading-relaxed">
-            Body doubling is an ADHD strategy where working near another person — even virtually — helps
+            Body doubling is an ADHD strategy where working near another person (even virtually) helps
             regulate attention and reduce avoidance. You don't need to talk. Just being present together
             creates enough ambient accountability to get things done.
           </p>

@@ -262,7 +262,7 @@ function WeeklyDigestCard() {
         <p className="text-sm font-semibold text-foreground">Weekly Digest</p>
       </div>
       <p className="text-xs text-muted-foreground">
-        Every Monday at 8 AM, Continuary sends you a summary of last week — completed tasks, Clarity insights, and active projects. You can also trigger it manually anytime.
+        Every Monday at 8 AM, Continuary sends you a summary of last week: completed tasks, Clarity insights, and active projects. You can also trigger it manually anytime.
       </p>
       <Button
         size="sm"
@@ -291,7 +291,7 @@ function WrenToneCard() {
       utils.settings.getWrenTone.invalidate();
       notify.saved("Wren's tone updated.");
     },
-    onError: () => notify.error("Couldn't save — try again."),
+    onError: () => notify.error("Couldn't save. Try again."),
   });
 
   const [local, setLocal] = useState<{
@@ -346,7 +346,7 @@ function WrenToneCard() {
       const directive = buildWrenToneDirective(local);
       setPreviewResponse(directive
         ? `With these settings, Wren's replies will be: ${directive}`
-        : "Wren will use her default voice — warm, calm, and grounded.");
+        : "Wren will use her default voice: warm, calm, and grounded.");
     } finally {
       setPreviewLoading(false);
     }
@@ -815,7 +815,7 @@ export default function SettingsPage() {
                 <textarea
                   value={frictionNote}
                   onChange={(e) => setFrictionNote(e.target.value)}
-                  placeholder="Anything confusing, broken, or frustrating — even small things..."
+                  placeholder="Anything confusing, broken, or frustrating, even small things..."
                   rows={3}
                   className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground/50 resize-none focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary/60 transition-colors"
                 />
@@ -994,7 +994,7 @@ export default function SettingsPage() {
         <div className="space-y-4">
           <div className="flex items-center gap-2 mb-1">
             <span className="text-xs font-semibold text-amber-600 dark:text-amber-400 tracking-widest uppercase">Admin</span>
-            <span className="text-xs text-muted-foreground">— Invite Codes</span>
+            <span className="text-xs text-muted-foreground">: Invite Codes</span>
           </div>
 
           {/* Generate new code */}
@@ -1078,7 +1078,7 @@ export default function SettingsPage() {
           <Lightbulb className="w-8 h-8 text-muted-foreground mx-auto" />
           <p className="text-sm font-medium text-foreground">Ideas have moved</p>
           <p className="text-xs text-muted-foreground leading-relaxed max-w-xs mx-auto">
-            Your captured ideas now live in the <strong>Ideas</strong> page in the sidebar — where you can add to tasks, scratch, or dismiss them.
+            Your captured ideas now live in the <strong>Ideas</strong> page in the sidebar, where you can add to tasks, scratch, or dismiss them.
           </p>
         </div>
       )}
@@ -1283,11 +1283,11 @@ export default function SettingsPage() {
             <p className="text-sm font-semibold text-foreground">What's New</p>
             <div className="space-y-2">
               {[
-                { v: "v1.7", note: "Google Calendar integration — Weekly Compass reads your real schedule" },
+                { v: "v1.7", note: "Google Calendar integration: Weekly Compass reads your real schedule" },
                 { v: "v1.6", note: "Whisper voice-to-text in Clarity Engine, 52-week activity heatmap" },
                 { v: "v1.5", note: "⌘K Command Palette, Pricing page, GlossaryTerm tooltips, Amnesty auto-dissolve" },
                 { v: "v1.4", note: "Replay Intro fix, sidebar micro-interactions, PH banner redesign" },
-                { v: "v1.3", note: "Onboarding v3 — cinematic word reveals, ambient glow, swipe navigation" },
+                { v: "v1.3", note: "Onboarding v3: cinematic word reveals, ambient glow, swipe navigation" },
                 { v: "v1.2", note: "Evidence Log, streak badge, cold project threshold setting" },
                 { v: "v1.1", note: "Weekly Compass, Knowledge Vault, Pro upgrade via PayPal" },
                 { v: "v1.0", note: "Daily check-ins, Clarity Engine, project health scores" },
@@ -1415,7 +1415,7 @@ export default function SettingsPage() {
                       <Crown className={cn("w-4 h-4", tierColor)} />
                     </div>
                     <div>
-                      <p className="text-sm font-semibold text-foreground">{tierLabel} — Active</p>
+                      <p className="text-sm font-semibold text-foreground">{tierLabel}: Active</p>
                       <p className="text-xs text-muted-foreground">
                         {billingStatus.proSince ? `Active since ${new Date(billingStatus.proSince).toLocaleDateString()}` : "Subscription active"}
                       </p>
@@ -1449,7 +1449,7 @@ export default function SettingsPage() {
                 {[
                   hasActiveFoundingTrial(billingStatus) ? "Your founding trial is active. Pro access, no card required." : "Founding trial: 90 days of Pro, no card required. Check your trial status above.",
                   "Your founding rate stays locked for as long as you stay subscribed.",
-                  "Direct line to the founder — DM + monthly office hours (Keeper)",
+                  "Direct line to the founder: DM + monthly office hours (Keeper)",
                   "First access to Lifewoven and Operator House",
                   "Founding Member badge in app",
                 ].map((perk) => (

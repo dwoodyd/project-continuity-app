@@ -89,7 +89,7 @@ const CTA_LABEL: Record<typeof TIME_OF_DAY, string> = {
 
 const LINES = [
   { text: "Hi. I'm Wren.", size: "clamp(2rem, 7vw, 3rem)", weight: 300 },
-  { text: "I'll hold the thread of your work — even when life pulls you away.", size: "clamp(1.1rem, 3.5vw, 1.5rem)", weight: 300 },
+  { text: "I'll hold the thread of your work, even when life pulls you away.", size: "clamp(1.1rem, 3.5vw, 1.5rem)", weight: 300 },
   { text: "When you come back, I'll meet you where you left off.", size: "clamp(1.1rem, 3.5vw, 1.5rem)", weight: 300 },
   { text: CLOSING_LINE[TIME_OF_DAY], size: "clamp(1.1rem, 3.5vw, 1.5rem)", weight: 400 },
 ];
@@ -272,7 +272,7 @@ export function WrenIntroMoment({ onDone }: WrenIntroMomentProps) {
               fontFamily: "'Space Grotesk', system-ui, sans-serif",
               letterSpacing: "0.01em",
             }}>
-              — Wren
+              Wren
             </p>
           </Fade>
         )}

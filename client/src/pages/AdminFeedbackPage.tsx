@@ -109,7 +109,7 @@ export default function AdminFeedbackPage() {
           <div className="text-sm text-muted-foreground text-center py-12">Loading…</div>
         ) : filtered.length === 0 ? (
           <div className="text-sm text-muted-foreground text-center py-12">
-            {filter === "open" ? "No open feedback — inbox zero! 🎉" : "Nothing resolved yet."}
+            {filter === "open" ? "No open feedback. Inbox zero! 🎉" : "Nothing resolved yet."}
           </div>
         ) : (
           <div className="space-y-3">
@@ -142,7 +142,7 @@ export default function AdminFeedbackPage() {
                   </div>
                   <p className="text-sm text-foreground leading-relaxed">{item.message}</p>
                   {item.userName && (
-                    <p className="text-xs text-muted-foreground">— {item.userName}</p>
+                    <p className="text-xs text-muted-foreground"> {item.userName}</p>
                   )}
                   {item.deviceInfo && (
                     <p className="text-[10px] text-muted-foreground/50 font-log truncate">{item.deviceInfo}</p>

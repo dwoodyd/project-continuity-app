@@ -68,7 +68,7 @@ export default function CaptureHistoryPage() {
 
   return (
     <div className="flex flex-col min-h-[calc(100vh-4rem)] max-w-lg mx-auto px-4 py-8 gap-6">
-      <PageMeta title="Capture History — Continuary" description="Your recent voice and text captures." />
+      <PageMeta title="Capture History: Continuary" description="Your recent voice and text captures." />
 
       {/* Header */}
       <div className="flex items-center justify-between">

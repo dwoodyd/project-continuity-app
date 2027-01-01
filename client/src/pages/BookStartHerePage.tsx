@@ -5,7 +5,7 @@ export default function BookStartHerePage() {
   return (
     <main id="main-content" className="min-h-screen px-4 py-8 text-[#2A2D28] sm:px-6" style={{ background: "#F4F5F2" }}>
       <PageMeta
-        title="Start Here — Permission to Start"
+        title="Start Here: Permission to Start"
         description="A quiet first step for Permission to Start readers: begin one private exercise, then explore Continuary when you are ready."
         path="/start-here"
       />
@@ -23,7 +23,7 @@ export default function BookStartHerePage() {
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#6B6F68]">Permission to Start</p>
               <h1 id="start-here-title" className="mt-2 text-3xl font-semibold tracking-[-0.03em] text-[#2A2D28] sm:text-4xl">You have the book. Start here.</h1>
               <p className="mt-3 max-w-xl text-sm leading-6 text-[#6B6F68] sm:text-base">
-                Thank you for bringing it home. You do not have to change everything today—just choose one small place to begin.
+                Thank you for bringing it home. You do not have to change everything today. Just choose one small place to begin.
               </p>
             </div>
           </div>

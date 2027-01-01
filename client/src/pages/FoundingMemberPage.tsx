@@ -26,7 +26,7 @@ function daysLeft(trialEndsAt: Date | null | undefined): number | null {
 }
 
 function formatDate(d: Date | null | undefined): string {
-  if (!d) return "—";
+  if (!d) return "–";
   return new Date(d).toLocaleDateString("en-US", {
     month: "long",
     day: "numeric",
@@ -242,11 +242,11 @@ export default function FoundingMemberPage() {
           </h2>
           <ul className="space-y-2.5">
             {[
-              "Founding trial — 90 days of Pro, no card required",
+              "Founding trial: 90 days of Pro, no card required",
               "Your founding rate stays locked for as long as you stay subscribed.",
-              "Direct line to the founder — your feedback shapes what gets built",
+              "Direct line to the founder: your feedback shapes what gets built",
               "First access to Lifewoven and Operator House when they launch",
-              "Founding Member badge — permanent recognition in your profile",
+              "Founding Member badge: permanent recognition in your profile",
             ].map((item) => (
               <li key={item} className="flex items-start gap-2.5 text-sm text-muted-foreground">
                 <Star className="w-3.5 h-3.5 text-amber-500/60 mt-0.5 shrink-0" />
@@ -295,7 +295,7 @@ export default function FoundingMemberPage() {
             </Link>
           </Button>
           <p className="text-xs text-center text-muted-foreground mt-3">
-            Questions? Reply to your welcome email — it's a real inbox.
+            Questions? Reply to your welcome email. It's a real inbox.
           </p>
         </div>
 

@@ -27,7 +27,7 @@ export function FeedbackPanel({ open, onClose }: FeedbackPanelProps) {
 
   const submit = trpc.feedback.submit.useMutation({
     onSuccess: () => {
-      notify.saved("Feedback sent — thank you!", {
+      notify.saved("Feedback sent. Thank you!", {
         description: "We read every message and use it to improve Continuary.",
       });
       setMessage("");
@@ -61,7 +61,7 @@ export function FeedbackPanel({ open, onClose }: FeedbackPanelProps) {
             </button>
           </div>
           <p className="text-sm text-muted-foreground text-left">
-            Questions, bugs, ideas — we read everything.
+            Questions, bugs, ideas: we read everything.
           </p>
         </SheetHeader>
 

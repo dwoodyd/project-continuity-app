@@ -74,7 +74,7 @@ export default function AdminBetaCodesPage() {
                     )}
                   </td>
                   <td className="px-4 py-2 text-muted-foreground text-xs">
-                    {c.usedAt ? new Date(c.usedAt).toLocaleDateString() : "—"}
+                    {c.usedAt ? new Date(c.usedAt).toLocaleDateString() : "–"}
                   </td>
                 </tr>
               ))}

@@ -103,7 +103,7 @@ export function PushPermissionInterstitial({ onAllow, onDismiss }: Props) {
           fontFamily: "Inter, sans-serif",
           marginBottom: 22,
         }}>
-          Three gentle nudges a day — timed to your rhythm. No noise. Just a signal when your thread needs attention.
+          Three gentle nudges a day, timed to your rhythm. No noise. Just a signal when your thread needs attention.
         </p>
 
         {/* Example nudges */}

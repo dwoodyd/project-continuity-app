@@ -137,7 +137,7 @@ export function VoiceDictation({ onTranscript, context, className, disabled }: P
     <button
       type="button"
       aria-label={
-        isRecording ? "Recording — release to transcribe" :
+        isRecording ? "Recording: release to transcribe" :
         isTranscribing ? "Transcribing…" :
         "Hold to dictate"
       }

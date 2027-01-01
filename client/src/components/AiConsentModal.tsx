@@ -59,7 +59,7 @@ export default function AiConsentModal({ onAccept, onDecline }: AiConsentModalPr
           </div>
 
           <p className="text-xs text-muted-foreground">
-            You can use Continuary without AI features — manual planning and note capture are always available.
+            You can use Continuary without AI features. Manual planning and note capture are always available.
             Review our{" "}
             <a href="/privacy" className="text-primary underline underline-offset-2 inline-flex items-center gap-0.5">
               Privacy Policy <ExternalLink className="w-3 h-3" />
@@ -87,7 +87,7 @@ export default function AiConsentModal({ onAccept, onDecline }: AiConsentModalPr
             onClick={() => giveConsent.mutate()}
             disabled={giveConsent.isPending}
           >
-            {giveConsent.isPending ? "Saving…" : "I understand — enable AI features"}
+            {giveConsent.isPending ? "Saving…" : "I understand: enable AI features"}
           </Button>
           <Button
             variant="ghost"
@@ -95,7 +95,7 @@ export default function AiConsentModal({ onAccept, onDecline }: AiConsentModalPr
             onClick={onDecline}
             disabled={giveConsent.isPending}
           >
-            Skip for now — use manual mode
+            Skip for now: use manual mode
           </Button>
         </div>
       </div>

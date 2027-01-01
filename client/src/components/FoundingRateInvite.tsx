@@ -29,7 +29,7 @@ export function FoundingRateInvite() {
         <button type="button" onClick={dismiss} aria-label="Dismiss founding-rate invitation" className="absolute right-4 top-4 text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-amber-600 dark:text-amber-300">Your founding trial is nearing its close</p>
         <h2 id="founding-rate-title" className="mt-3 pr-6 text-xl font-semibold text-foreground">Keep your founding rate.</h2>
-        <p className="mt-3 text-sm leading-relaxed text-muted-foreground">What you have built—your thread and your evidence—remains yours. Your founding rate stays locked for as long as you stay subscribed.</p>
+        <p className="mt-3 text-sm leading-relaxed text-muted-foreground">What you have built (your thread and your evidence) remains yours. Your founding rate stays locked for as long as you stay subscribed.</p>
         <div className="mt-5 flex items-center gap-4">
           <Link href="/pricing" className="text-sm font-medium text-amber-700 underline underline-offset-4 hover:text-amber-800 dark:text-amber-300 dark:hover:text-amber-200">See your options</Link>
           <button type="button" onClick={dismiss} className="text-sm text-muted-foreground hover:text-foreground">Not now</button>

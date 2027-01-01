@@ -10,11 +10,11 @@ export const GOOGLE_SCOPES = ["openid", "email", "profile"] as const;
 type Flow = { state: string; redirectUri: string; returnTo: string; exp: number };
 export type VerifiedGoogleBridge = (req: Request, res: Response, identity: { email: string; openId: string; returnTo: string }) => Promise<{ status: string; returnTo?: string }>;
 export async function startGoogle(req: Request, res: Response) {
-  if (!GOOGLE_ENABLED) return res.status(403).json({ status: "blocked", message: "Google sign-in is not enabled. Continue with Manus." });
+  if (!GOOGLE_ENABLED) return res.status(403).json({ status: "blocked", message: "This sign-in option is not enabled." });
   const projectId = process.env.MANUS_PROJECT_ID ?? process.env.VITE_APP_ID;
   const api = process.env.MANUS_OAUTH_API_URL ?? process.env.OAUTH_SERVER_URL;
   const secret = process.env.MANUS_JWT_SECRET;
-  if (!projectId || !api || !secret || secret.length < 32) return res.status(503).json({ status: "blocked", message: "Google sign-in is unavailable." });
+  if (!projectId || !api || !secret || secret.length < 32) return res.status(503).json({ status: "blocked", message: "This sign-in option is unavailable." });
   const redirectUri = `${requestOrigin(req)}${AUTH_PREFIX}/google/callback`;
   const state = nonce();
   res.cookie(GOOGLE_FLOW_COOKIE, signedCookie("google-flow", { state, redirectUri, returnTo: safeReturnTo(req.query.returnTo), exp: Date.now() + 600_000 }), { ...authCookieOptions(req), maxAge: 600_000 });
@@ -28,7 +28,7 @@ export async function startGoogle(req: Request, res: Response) {
   return res.redirect(302, result.redirectUrl);
 }
 export async function callbackGoogle(req: Request, res: Response, bridge: VerifiedGoogleBridge) {
-  if (!GOOGLE_ENABLED) return res.status(403).json({ status: "blocked", message: "Google sign-in is not enabled. Continue with Manus." });
+  if (!GOOGLE_ENABLED) return res.status(403).json({ status: "blocked", message: "This sign-in option is not enabled." });
   const flow = readSignedCookie<Flow>("google-flow", cookies(req)[GOOGLE_FLOW_COOKIE]);
   res.clearCookie(GOOGLE_FLOW_COOKIE, authCookieOptions(req));
   if (!flow || flow.exp <= Date.now() || flow.state !== req.query.state || flow.redirectUri !== `${requestOrigin(req)}${AUTH_PREFIX}/google/callback` || typeof req.query.code !== "string" || req.query.error) return res.redirect(302, "/sign-in?auth_error=google");

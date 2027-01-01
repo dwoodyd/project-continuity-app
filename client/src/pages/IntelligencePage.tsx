@@ -171,7 +171,7 @@ export default function IntelligencePage() {
   const scoreAllMutation = trpc.insights.scoreAllProjects.useMutation({
     onSuccess: () => {
       utils.insights.getHealthScores.invalidate();
-      notify.saved("Health scores updated — all projects scored.");
+      notify.saved("Health scores updated. All projects scored.");
       setScoringLoading(false);
     },
     onError: () => {
@@ -183,7 +183,7 @@ export default function IntelligencePage() {
   const detectMutation = trpc.insights.detectPatterns.useMutation({
     onSuccess: (data) => {
       utils.insights.getPatternInsights.invalidate();
-      notify.saved(`${data.count} pattern${data.count !== 1 ? "s" : ""} detected — insights refreshed.`);
+      notify.saved(`${data.count} pattern${data.count !== 1 ? "s" : ""} detected. Insights refreshed.`);
       setPatternsLoading(false);
     },
     onError: () => {
@@ -227,7 +227,7 @@ export default function IntelligencePage() {
             Intelligence
           </span>
         }
-        subtitle="Cross-project patterns and health scores. Run on demand — each analysis uses one AI call."
+        subtitle="Cross-project patterns and health scores. Run on demand. Each analysis uses one AI call."
       />
 
       {/* ── Activity Heatmap ────────────────────────────────────────────── */}
@@ -236,7 +236,7 @@ export default function IntelligencePage() {
         style={{ background: "var(--card)", borderColor: "var(--border)" }}
       >
         <p className="text-xs font-semibold uppercase tracking-widest mb-3 text-muted-foreground">
-          Activity — past year
+          Activity: past year
         </p>
         <ActivityHeatmap />
       </div>
@@ -311,13 +311,13 @@ export default function IntelligencePage() {
                 </div>
                 <div className="text-center">
                   <div className="text-sm font-semibold text-orange-400 capitalize">
-                    {distractionData!.topCategory?.replace(/_/g, " ") ?? "—"}
+                    {distractionData!.topCategory?.replace(/_/g, " ") ?? "–"}
                   </div>
                   <div className="text-xs text-muted-foreground mt-0.5">Top category</div>
                 </div>
                 <div className="text-center">
                   <div className="text-sm font-semibold text-amber-400 capitalize">
-                    {distractionData!.topTimeOfDay ?? "—"}
+                    {distractionData!.topTimeOfDay ?? "–"}
                   </div>
                   <div className="text-xs text-muted-foreground mt-0.5">Peak time</div>
                 </div>

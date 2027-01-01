@@ -385,7 +385,7 @@ export default function CapturePage() {
               <div>
                 <div className="font-semibold text-foreground">Voice capture</div>
                 <div className="text-xs text-muted-foreground mt-0.5">
-                  Speak freely — stops after 3 min of silence
+                  Speak freely: stops after 3 min of silence
                 </div>
               </div>
             </button>
@@ -479,7 +479,7 @@ export default function CapturePage() {
         <div className="flex flex-col gap-4">
           <Textarea
             autoFocus
-            placeholder="What's on your mind? Dump it all here — tasks, worries, ideas, half-thoughts…"
+            placeholder="What's on your mind? Dump it all here: tasks, worries, ideas, half-thoughts…"
             value={textInput}
             onChange={(e) => setTextInput(e.target.value)}
             className="min-h-[200px] resize-none text-sm"
