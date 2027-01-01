@@ -15,6 +15,7 @@ import { useQuery } from "@tanstack/react-query";
 import { getAuthConfig } from "@/auth/api";
 import { AUTH_SUPPORT_COPY, canAutomaticallyClaimFoundingSeat, clearSuccessfulAuthReturnTo, resolveAuthReturnTo } from "@/auth/signInModel";
 import { FoundingAdmissionNotice } from "@/auth/FoundingAdmissionNotice";
+import { MemberSignInNotice } from "./MemberSignInNotice";
 import { cn } from "@/lib/utils";
 import {
   Anchor,
@@ -692,7 +693,7 @@ export default function AppLayout({ children, onPreviewIntro }: AppLayoutProps) 
           <img src={BRAND_LOGO_SIGNIN} alt="Continuary" className="w-14 h-14 object-contain rounded-2xl mx-auto mb-4" />
           <h1 className="text-xl font-semibold" style={{ fontFamily: "'Cormorant Garamond', Georgia, serif" }}>Let’s restore your session</h1>
           <p className="text-sm leading-relaxed mt-3" style={{ color: "#B8C2D3" }}>
-            Continuary could not finish loading your account. Your work is safe — please sign in again to continue.
+            Continuary could not finish loading your account. Your work is safe. Please sign in again to continue.
           </p>
           <button
             type="button"
@@ -1034,6 +1035,7 @@ export default function AppLayout({ children, onPreviewIntro }: AppLayoutProps) 
             height: isFocusRoute ? "100%" : undefined,
           }}
         >
+          {!isFocusRoute && <MemberSignInNotice emailEnabled={authConfigQuery.data?.emailEnabled} />}
           {!isFocusRoute && foundingNotice}
           {isFocusRoute ? children : <div key={location} className="route-thread-enter">{children}</div>}
         </main>
@@ -1178,6 +1180,7 @@ export default function AppLayout({ children, onPreviewIntro }: AppLayoutProps) 
 
         {/* Page content */}
         <main ref={mainScrollRef} id="main-content" className={isFocusRoute ? "flex-1 overflow-hidden h-full" : "flex-1 overflow-y-auto overscroll-contain pb-[calc(11rem+env(safe-area-inset-bottom))]"} style={isFocusRoute || !isDesktopMode ? undefined : { scrollbarGutter: "stable" }}>
+          {!isFocusRoute && <MemberSignInNotice emailEnabled={authConfigQuery.data?.emailEnabled} />}
           {!isFocusRoute && foundingNotice}
           {isFocusRoute ? children : <div key={location} className="route-thread-enter">{children}</div>}
         </main>
